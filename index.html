@@ -41,6 +41,92 @@
     .tab { flex: 1; padding: 10px; background: white; border-radius: 8px; text-align: center; font-weight: 600; color: var(--muted); border: 1px solid var(--border); cursor: pointer; }
     .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+
+    /* Echte LED-balk bovenin actieve sessie */
+    .led-panel {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      color: #f8fafc;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 6px rgba(15,23,42,0.18);
+    }
+    .led-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+    }
+    .led-title {
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .led-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+    }
+    .led-strip {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 5px;
+      padding: 8px 10px;
+      background: #020617;
+      border-radius: 8px;
+      border: 1px solid #1e293b;
+    }
+    .led-bulb {
+      aspect-ratio: 1 / 1;
+      max-height: 18px;
+      width: 100%;
+      border-radius: 50%;
+      position: relative;
+      transition: background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .led-bulb::after {
+      content: "";
+      position: absolute;
+      top: 18%;
+      left: 22%;
+      width: 34%;
+      height: 28%;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+    }
+    .led-yellow {
+      background: radial-gradient(circle at 35% 30%, #fef08a 0%, #eab308 65%, #a16207 100%);
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.85), inset 0 -1px 2px rgba(0, 0, 0, 0.45);
+    }
+    .led-green {
+      background: radial-gradient(circle at 35% 30%, #86efac 0%, #22c55e 65%, #15803d 100%);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.85), inset 0 -1px 2px rgba(0, 0, 0, 0.45);
+    }
+    .led-legend {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 0.76rem;
+      color: #94a3b8;
+    }
+    .led-dot-sample {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .dt-row { display: flex; gap: 6px; align-items: center; }
@@ -80,7 +166,7 @@
     }
     .hidden { display: none !important; }
     @media print {
-      header, .tabs, .overview-toolbar, .item-actions, #toast, #setupBanner { display: none !important; }
+      header, .tabs, .led-panel, .overview-toolbar, .item-actions, #toast, #setupBanner { display: none !important; }
       body { background: white; padding-bottom: 0; }
       .card { box-shadow: none; border: 1px solid #e2e8f0; }
     }
@@ -111,6 +197,19 @@
   </div>
 
   <div id="viewForm">
+    <div class="led-panel" aria-live="polite">
+      <div class="led-header">
+        <div class="led-title">● Sessie LED-balk (Geel → Groen)</div>
+        <div class="led-meta" id="ledStatusText">Wacht op Start &amp; Stop</div>
+      </div>
+      <div class="led-strip" id="ledStrip"></div>
+      <div class="led-legend">
+        <span><i class="led-dot-sample led-yellow"></i>Geel: resterend / nog te gaan</span>
+        <span id="ledCountsText">24 geel · 0 groen (0%)</span>
+        <span><i class="led-dot-sample led-green"></i>Groen: verstreken</span>
+      </div>
+    </div>
+
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <div>
@@ -324,6 +423,69 @@
     navigator.serviceWorker.register('./sw.js');
   }
 
+  const LED_COUNT = 24;
+
+  function initLedStrip() {
+    const strip = document.getElementById('ledStrip');
+    if (!strip || strip.children.length === LED_COUNT) return;
+    strip.innerHTML = Array.from({ length: LED_COUNT }, (_, idx) =>
+      `<span class="led-bulb led-yellow" id="ledBulb_${idx}" title="LED ${idx + 1}"></span>`
+    ).join('');
+  }
+
+  // Loopt van geel terug naar groen zodra Start datum/tijd is bereikt tot aan Stop datum/tijd
+  function updateLedBar(startDate, stopDate, now) {
+    initLedStrip();
+    const statusEl = document.getElementById('ledStatusText');
+    const countsEl = document.getElementById('ledCountsText');
+    if (!statusEl || !countsEl) return;
+
+    let greenCount = 0;
+    let pct = 0;
+
+    if (!startDate || !stopDate || stopDate.getTime() <= startDate.getTime()) {
+      greenCount = 0;
+      pct = 0;
+      statusEl.textContent = 'Geen geldige Start & Stop';
+    } else if (now.getTime() < startDate.getTime()) {
+      greenCount = 0;
+      pct = 0;
+      const diffMins = Math.max(1, Math.ceil((startDate.getTime() - now.getTime()) / 60000));
+      const h = Math.floor(diffMins / 60);
+      const m = diffMins % 60;
+      statusEl.textContent = `Start over ${h > 0 ? h + 'u ' : ''}${m}m`;
+    } else if (now.getTime() >= stopDate.getTime()) {
+      greenCount = LED_COUNT;
+      pct = 100;
+      statusEl.textContent = 'Stop bereikt · Gereed';
+    } else {
+      const totalMs = stopDate.getTime() - startDate.getTime();
+      const elapsedMs = now.getTime() - startDate.getTime();
+      const ratio = Math.min(1, Math.max(0, elapsedMs / totalMs));
+      pct = Math.round(ratio * 100);
+      greenCount = Math.min(LED_COUNT, Math.max(0, Math.round(ratio * LED_COUNT)));
+      const remMins = Math.max(0, Math.ceil((stopDate.getTime() - now.getTime()) / 60000));
+      const rh = Math.floor(remMins / 60);
+      const rm = remMins % 60;
+      statusEl.textContent = `Bezig · Nog ${rh > 0 ? rh + 'u ' : ''}${rm}m tot Stop`;
+    }
+
+    const yellowCount = LED_COUNT - greenCount;
+    for (let i = 0; i < LED_COUNT; i++) {
+      const bulb = document.getElementById(`ledBulb_${i}`);
+      if (!bulb) continue;
+      if (i < greenCount) {
+        bulb.classList.remove('led-yellow');
+        bulb.classList.add('led-green');
+      } else {
+        bulb.classList.remove('led-green');
+        bulb.classList.add('led-yellow');
+      }
+    }
+
+    countsEl.textContent = `${yellowCount} geel · ${greenCount} groen (${pct}%)`;
+  }
+
   function normalizeTimeHHMM(val) {
     if (!val) return '08:00';
     const match = String(val).trim().match(/(\d{1,2}):(\d{2})/);
@@ -484,6 +646,8 @@
     document.getElementById('tab' + cap).classList.add('active');
     if (tab === 'settings') {
       applySettingsToInputs();
+    } else if (tab === 'form') {
+      recalculate();
     }
   }
 
@@ -595,6 +759,8 @@
     const startDate = parseDDMMYYHHMM(document.getElementById('StartDatum').value);
     const stopDate = parseDDMMYYHHMM(document.getElementById('StopDatum').value);
     let status = document.getElementById('Status').value;
+
+    updateLedBar(startDate, stopDate, now);
 
     if (allowAutoStatus && !state.manualStatusOverride) {
       if (stopDate && now >= stopDate) {
@@ -1016,8 +1182,14 @@
     `).join('');
   }
 
+  initLedStrip();
   applySettingsToInputs();
-  setInterval(() => recalculate(true), 60000);
+  setInterval(() => recalculate(true), 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      recalculate(true);
+    }
+  });
   syncFromSheet();
 </script>
 </body>
