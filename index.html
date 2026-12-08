@@ -155,16 +155,14 @@
     }
     .session-item:last-child { border-bottom: none; }
     .item-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .form-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+    .form-actions .btn-primary { flex: 2; min-width: 200px; padding: 14px; font-size: 1rem; }
+    .form-actions .btn-outline { flex: 1; min-width: 150px; padding: 14px; font-size: 0.95rem; }
     #toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #0f172a; color: white;
       padding: 10px 18px; border-radius: 999px; font-size: 0.88rem; display: none; z-index: 50;
     }
     .hidden { display: none !important; }
-    @media print {
-      header, .tabs, .led-panel, .overview-toolbar, .item-actions, #toast { display: none !important; }
-      body { background: white; padding-bottom: 0; }
-      .card { box-shadow: none; border: 1px solid #e2e8f0; }
-    }
   </style>
 </head>
 <body>
@@ -352,17 +350,21 @@
       </div>
     </div>
 
-    <button class="btn-primary" style="width:100%; padding:14px; font-size:1rem;" onclick="saveCurrentSession()">
-      Opslaan in Google Sheet
-    </button>
+    <div class="form-actions">
+      <button type="button" class="btn-primary" onclick="saveCurrentSession()">
+        Opslaan in Google Sheet
+      </button>
+      <button type="button" class="btn-outline" onclick="exportActiveSessionPdf()">
+        📄 Sessie PDF
+      </button>
+    </div>
   </div>
 
   <div id="viewList" class="card hidden">
     <div class="overview-toolbar">
-      <strong>Overzicht sessies</strong>
+      <strong>Overzicht sessies (kies 📄 PDF per sessie)</strong>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn-outline" onclick="exportToCsv()">📊 CSV (Excel)</button>
-        <button type="button" class="btn-outline" onclick="exportToPdf()">📄 PDF</button>
       </div>
     </div>
     <div id="sessionsContainer">Geen gegevens geladen.</div>
@@ -855,7 +857,12 @@
   }
 
   function escapeHtml(str) {
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function onNurseDropdownSelect(name) {
@@ -975,6 +982,360 @@
     switchTab('form');
   }
 
+  function buildSessionObjectFromForm() {
+    recalculate(true);
+    return {
+      _rowIndex: state.currentRowIndex || 'Nieuw',
+      'Status': document.getElementById('Status').value,
+      'Afspraak datum/tijd': normalizeToDDMMYYHHMM(document.getElementById('AfspraakDatum').value),
+      'Start datum/tijd': normalizeToDDMMYYHHMM(document.getElementById('StartDatum').value),
+      'Stop datum/tijd': normalizeToDDMMYYHHMM(document.getElementById('StopDatum').value),
+      'Duur': document.getElementById('Duur').value || '00:00',
+      'Verpleging': state.selectedNurses.join(', '),
+      'Kant': document.getElementById('Kant').value,
+      'Bed': document.getElementById('Bed').value,
+      'Machine': document.getElementById('Machine').value,
+      'Pre gewicht': document.getElementById('PreGewicht').value,
+      'Post gewicht': document.getElementById('PostGewicht').value,
+      'Droog gewicht': document.getElementById('DroogGewicht').value,
+      'Uf advies': document.getElementById('UfAdvies').value,
+      'Uf ingesteld': document.getElementById('UfIngesteld').value,
+      'Uf werkelijk': document.getElementById('UfWerkelijk').value,
+      'Geschat gewicht': document.getElementById('GeschatGewicht').value,
+      'Fragmin 2500': document.getElementById('Fragmin2500').value,
+      'Fragmin 5000': document.getElementById('Fragmin5000').value,
+      'Epo': document.getElementById('Epo').checked ? 'Ja' : 'Nee',
+      'Venofer': document.getElementById('Venofer').checked ? 'Ja' : 'Nee',
+      'Shuntflow meting': document.getElementById('ShuntflowMeting').checked ? 'Ja' : 'Nee',
+      'Shuntflow resultaat': document.getElementById('ShuntflowResultaat').value,
+      'Verslag': document.getElementById('Verslag').value,
+      'Herhalen': document.getElementById('Herhalen').value
+    };
+  }
+
+  function openSessionPdf(row) {
+    if (!row) {
+      showToast('Geen sessiegegevens beschikbaar voor PDF');
+      return;
+    }
+
+    const afs = normalizeToDDMMYYHHMM(row['Afspraak datum/tijd']) || '-';
+    const start = normalizeToDDMMYYHHMM(row['Start datum/tijd']) || '-';
+    const stop = normalizeToDDMMYYHHMM(row['Stop datum/tijd']) || '-';
+    const duur = row['Duur'] || '00:00';
+    const status = row['Status'] || 'Open';
+    const herhalen = row['Herhalen'] || '-';
+
+    const pre = row['Pre gewicht'] !== '' && row['Pre gewicht'] !== undefined ? `${row['Pre gewicht']} kg` : '-';
+    const droog = row['Droog gewicht'] !== '' && row['Droog gewicht'] !== undefined ? `${row['Droog gewicht']} kg` : '-';
+    const post = row['Post gewicht'] !== '' && row['Post gewicht'] !== undefined ? `${row['Post gewicht']} kg` : '-';
+    const ufAdviesNum = parseFloat(row['Uf advies']);
+    const ufAdvies = !isNaN(ufAdviesNum) ? `${ufAdviesNum.toFixed(2)} L` : '-';
+    const ufIng = row['Uf ingesteld'] !== '' && row['Uf ingesteld'] !== undefined ? `${Number(row['Uf ingesteld']).toFixed(2)} L` : '-';
+    const ufWerk = row['Uf werkelijk'] !== '' && row['Uf werkelijk'] !== undefined ? `${Number(row['Uf werkelijk']).toFixed(2)} L` : '-';
+    const geschat = row['Geschat gewicht'] !== '' && row['Geschat gewicht'] !== undefined ? `${Number(row['Geschat gewicht']).toFixed(2)} kg` : '-';
+
+    let ufBadgeBg = '#dcfce7';
+    let ufBadgeColor = '#166534';
+    let ufAdviceLabel = 'Normaal (< 4,0 L)';
+    if (!isNaN(ufAdviesNum)) {
+      if (ufAdviesNum >= 4.5) {
+        ufBadgeBg = '#fee2e2';
+        ufBadgeColor = '#991b1b';
+        ufAdviceLabel = 'Hoog (≥ 4,5 L)';
+      } else if (ufAdviesNum >= 4.0) {
+        ufBadgeBg = '#ffedd5';
+        ufBadgeColor = '#9a3412';
+        ufAdviceLabel = 'Aandacht (≥ 4,0 L)';
+      }
+    }
+
+    const verpleging = row['Verpleging'] ? String(row['Verpleging']) : '-';
+    const kant = row['Kant'] ? String(row['Kant']) : '-';
+    const bed = row['Bed'] ? String(row['Bed']) : '-';
+    const machine = row['Machine'] ? String(row['Machine']) : '-';
+
+    const frag2500 = row['Fragmin 2500'] !== '' && row['Fragmin 2500'] !== undefined ? String(row['Fragmin 2500']) : '-';
+    const frag5000 = row['Fragmin 5000'] !== '' && row['Fragmin 5000'] !== undefined ? String(row['Fragmin 5000']) : '-';
+    const epo = (row['Epo'] === true || row['Epo'] === 'Ja') ? 'Ja' : 'Nee';
+    const venofer = (row['Venofer'] === true || row['Venofer'] === 'Ja') ? 'Ja' : 'Nee';
+    const shuntMeting = (row['Shuntflow meting'] === true || row['Shuntflow meting'] === 'Ja') ? 'Ja' : 'Nee';
+    const shuntRes = row['Shuntflow resultaat'] !== '' && row['Shuntflow resultaat'] !== undefined ? `${row['Shuntflow resultaat']} ml/min` : '-';
+    const verslag = row['Verslag'] ? String(row['Verslag']) : 'Geen bijzonderheden genoteerd.';
+    const generatedAt = formatDateDDMMYYHHMM(new Date());
+    const sessieTitel = afs !== '-' ? afs : (start !== '-' ? start : 'Dialysesessie');
+
+    const pdfHtml = `<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Dialysesessie — ${escapeHtml(sessieTitel)}</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #0f172a;
+    margin: 0;
+    background: #ffffff;
+    font-size: 10.5pt;
+    line-height: 1.45;
+  }
+  .sheet {
+    max-width: 780px;
+    margin: 0 auto;
+  }
+  .top-banner {
+    background: linear-gradient(135deg, #0284c7, #0f766e);
+    color: #ffffff;
+    padding: 18px 22px;
+    border-radius: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .top-banner h1 {
+    margin: 0;
+    font-size: 16pt;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .top-banner .sub {
+    font-size: 9pt;
+    opacity: 0.9;
+    margin-top: 3px;
+  }
+  .status-pill {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.45);
+    color: #ffffff;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 9.5pt;
+    white-space: nowrap;
+  }
+  .section {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    background: #ffffff;
+    break-inside: avoid;
+  }
+  .section-title {
+    font-size: 9pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #0284c7;
+    margin: 0 0 10px 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: top;
+  }
+  tr:last-child td {
+    border-bottom: none;
+  }
+  .lbl {
+    color: #475569;
+    font-weight: 600;
+    width: 28%;
+    font-size: 9.5pt;
+  }
+  .val {
+    color: #0f172a;
+    font-weight: 600;
+    width: 22%;
+    font-size: 9.5pt;
+  }
+  .uf-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 8.5pt;
+    font-weight: 700;
+    background: ${ufBadgeBg};
+    color: ${ufBadgeColor};
+    margin-left: 6px;
+  }
+  .notes-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    white-space: pre-wrap;
+    color: #1e293b;
+    font-size: 9.8pt;
+    min-height: 54px;
+  }
+  .footer {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.2pt;
+    color: #64748b;
+  }
+  .no-print {
+    text-align: right;
+    margin-bottom: 10px;
+  }
+  .print-btn {
+    background: #0284c7;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  @media print {
+    .no-print { display: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="no-print">
+      <button class="print-btn" onclick="window.print()">Opslaan als PDF / Afdrukken</button>
+    </div>
+
+    <div class="top-banner">
+      <div>
+        <h1>Dialysesessie Rapportage</h1>
+        <div class="sub">Sessie: ${escapeHtml(sessieTitel)} · Schema: ${escapeHtml(herhalen)}</div>
+      </div>
+      <div class="status-pill">${escapeHtml(status)}</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">1. Planning &amp; Tijden</div>
+      <table>
+        <tr>
+          <td class="lbl">Afspraak</td>
+          <td class="val">${escapeHtml(afs)}</td>
+          <td class="lbl">Duur</td>
+          <td class="val">${escapeHtml(duur)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Start datum/tijd</td>
+          <td class="val">${escapeHtml(start)}</td>
+          <td class="lbl">Stop datum/tijd</td>
+          <td class="val">${escapeHtml(stop)}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">2. Gewicht &amp; Ultrafiltratie (UF)</div>
+      <table>
+        <tr>
+          <td class="lbl">Pre gewicht</td>
+          <td class="val">${escapeHtml(pre)}</td>
+          <td class="lbl">Droog gewicht</td>
+          <td class="val">${escapeHtml(droog)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Post gewicht</td>
+          <td class="val">${escapeHtml(post)}</td>
+          <td class="lbl">Geschat gewicht</td>
+          <td class="val">${escapeHtml(geschat)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">UF advies</td>
+          <td class="val">${escapeHtml(ufAdvies)}<span class="uf-tag">${escapeHtml(ufAdviceLabel)}</span></td>
+          <td class="lbl">UF ingesteld</td>
+          <td class="val">${escapeHtml(ufIng)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">UF werkelijk</td>
+          <td class="val" colspan="3">${escapeHtml(ufWerk)}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">3. Toegang, Machine &amp; Medicatie</div>
+      <table>
+        <tr>
+          <td class="lbl">Kant</td>
+          <td class="val">${escapeHtml(kant)}</td>
+          <td class="lbl">Verpleging</td>
+          <td class="val">${escapeHtml(verpleging)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Bed</td>
+          <td class="val">${escapeHtml(bed)}</td>
+          <td class="lbl">Machine</td>
+          <td class="val">${escapeHtml(machine)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Fragmin 2500</td>
+          <td class="val">${escapeHtml(frag2500)}</td>
+          <td class="lbl">Fragmin 5000</td>
+          <td class="val">${escapeHtml(frag5000)}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Epo / Venofer</td>
+          <td class="val">Epo: ${escapeHtml(epo)} · Venofer: ${escapeHtml(venofer)}</td>
+          <td class="lbl">Shuntflow</td>
+          <td class="val">Meting: ${escapeHtml(shuntMeting)} · ${escapeHtml(shuntRes)}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="section-title">4. Verslag &amp; Bijzonderheden</div>
+      <div class="notes-box">${escapeHtml(verslag)}</div>
+    </div>
+
+    <div class="footer">
+      <span>Dialyse Beheer Systeem</span>
+      <span>Gegenereerd op ${escapeHtml(generatedAt)}</span>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(pdfHtml);
+      win.document.close();
+      win.focus();
+      setTimeout(() => {
+        try { win.print(); } catch (e) {}
+      }, 250);
+    } else {
+      showToast('Sta pop-ups toe om de sessie-PDF te openen');
+    }
+  }
+
+  function exportActiveSessionPdf() {
+    openSessionPdf(buildSessionObjectFromForm());
+  }
+
+  function exportSessionByIndexPdf(idx) {
+    const row = state.rows[idx];
+    if (!row) {
+      showToast('Sessie niet gevonden');
+      return;
+    }
+    openSessionPdf(row);
+  }
+
   async function deleteRow(rowIndex) {
     if (!confirm(`Weet je zeker dat je rij ${rowIndex} wilt verwijderen uit de Google Sheet?`)) {
       return;
@@ -995,11 +1356,6 @@
     } catch (err) {
       showToast('Fout bij verwijderen');
     }
-  }
-
-  function exportToPdf() {
-    switchTab('list');
-    setTimeout(() => window.print(), 100);
   }
 
   function exportToCsv() {
@@ -1194,8 +1550,9 @@
         </div>
         <div class="item-actions">
           <span class="badge status-${String(r['Status'] || 'Open').split(' ')[0]}">${escapeHtml(r['Status'] || 'Open')}</span>
-          <button type="button" class="btn-outline" onclick='loadRowIntoForm(state.rows[${idx}])'>Bewerken</button>
-          <button type="button" class="btn-danger" onclick='deleteRow(${r._rowIndex})'>Verwijderen</button>
+          <button type="button" class="btn-outline" onclick="exportSessionByIndexPdf(${idx})">📄 PDF</button>
+          <button type="button" class="btn-outline" onclick="loadRowIntoForm(state.rows[${idx}])">Bewerken</button>
+          <button type="button" class="btn-danger" onclick="deleteRow(${r._rowIndex})">Verwijderen</button>
         </div>
       </div>
     `).join('');
