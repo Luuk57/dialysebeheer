@@ -237,21 +237,21 @@
         <div class="field">
           <label>Afspraak datum/tijd (DD/MM/JJ hh:mm)</label>
           <div class="dt-row">
-            <input type="text" id="AfspraakDatum" inputmode="numeric" maxlength="14" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('AfspraakDatum')" onblur="finalizeDateInput('AfspraakDatum')">
+            <input type="text" id="AfspraakDatum" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('AfspraakDatum')" onchange="finalizeDateInput('AfspraakDatum')" onblur="finalizeDateInput('AfspraakDatum')">
             <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('AfspraakDatum')">Nu</button>
           </div>
         </div>
         <div class="field">
           <label>Start datum/tijd (DD/MM/JJ hh:mm)</label>
           <div class="dt-row">
-            <input type="text" id="StartDatum" inputmode="numeric" maxlength="14" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('StartDatum')" onblur="finalizeDateInput('StartDatum')">
+            <input type="text" id="StartDatum" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('StartDatum')" onchange="finalizeDateInput('StartDatum')" onblur="finalizeDateInput('StartDatum')">
             <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('StartDatum')">Nu</button>
           </div>
         </div>
         <div class="field">
           <label>Stop datum/tijd (DD/MM/JJ hh:mm)</label>
           <div class="dt-row">
-            <input type="text" id="StopDatum" inputmode="numeric" maxlength="14" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('StopDatum')" onblur="finalizeDateInput('StopDatum')">
+            <input type="text" id="StopDatum" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('StopDatum')" onchange="finalizeDateInput('StopDatum')" onblur="finalizeDateInput('StopDatum')">
             <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('StopDatum')">Nu</button>
           </div>
         </div>
@@ -369,6 +369,10 @@
   </div>
 
   <div id="viewSettings" class="card hidden">
+    <div class="field" style="margin-bottom:12px;">
+      <label>Google Apps Script Web-app URL (optioneel bij externe koppeling)</label>
+      <input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    </div>
     <div class="grid">
       <div class="field">
         <label>Standaard Droog gewicht (kg)</label>
@@ -484,6 +488,7 @@
   const savedLocalSettings = JSON.parse(localStorage.getItem('dialyse_settings_cache') || '{}');
 
   let state = {
+    scriptUrl: localStorage.getItem('dialyse_script_url') || '',
     rows: [],
     headers: [],
     currentRowIndex: null,
@@ -507,9 +512,13 @@
     }
   };
 
+  function hasGoogleScriptBridge() {
+    return Boolean(window.google && google.script && google.script.run);
+  }
+
   function callServer(fnName, ...args) {
     return new Promise((resolve, reject) => {
-      if (window.google && google.script && google.script.run) {
+      if (hasGoogleScriptBridge()) {
         google.script.run
           .withSuccessHandler(resolve)
           .withFailureHandler(reject)[fnName](...args);
@@ -517,6 +526,24 @@
         reject(new Error('Geen Apps Script verbinding'));
       }
     });
+  }
+
+  async function postToScriptUrl(payloadObj) {
+    const url = (document.getElementById('scriptUrl').value || state.scriptUrl || '').trim();
+    if (!url) throw new Error('Geen Script URL');
+    const res = await fetch(url, {
+      method: 'POST',
+      body: JSON.stringify(payloadObj)
+    });
+    return await res.json();
+  }
+
+  async function fetchFromScriptUrl() {
+    const url = (document.getElementById('scriptUrl').value || state.scriptUrl || '').trim();
+    if (!url) throw new Error('Geen Script URL');
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}api=1`);
+    return await res.json();
   }
 
   function formatDateDDMMYYHHMM(d) {
@@ -530,7 +557,7 @@
     if (!str) return null;
     if (str instanceof Date) return isNaN(str.getTime()) ? null : str;
     const s = String(str).trim();
-    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{2}|\d{4})\s+(\d{2}):(\d{2})$/);
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2}|\d{4})\s+(\d{1,2}):(\d{2})$/);
     if (m) {
       let year = Number(m[3]);
       if (m[3].length === 2) year += 2000;
@@ -562,20 +589,9 @@
     return formatDateDDMMYYHHMM(d);
   }
 
-  function formatTypingDDMMYYHHMM(raw) {
-    const digits = String(raw).replace(/\D/g, '').slice(0, 10);
-    let out = '';
-    if (digits.length > 0) out += digits.slice(0, 2);
-    if (digits.length >= 3) out += '/' + digits.slice(2, 4);
-    if (digits.length >= 5) out += '/' + digits.slice(4, 6);
-    if (digits.length >= 7) out += ' ' + digits.slice(6, 8);
-    if (digits.length >= 9) out += ':' + digits.slice(8, 10);
-    return out;
-  }
-
+  // Laat vrij typen toe zonder cursor-sprong of blokkade op Android-toetsenborden
   function handleDateInput(fieldId) {
     const el = document.getElementById(fieldId);
-    el.value = formatTypingDDMMYYHHMM(el.value);
     if (parseDDMMYYHHMM(el.value)) {
       if (fieldId === 'AfspraakDatum') onAfspraakDatumChange();
       if (fieldId === 'StartDatum') onStartDatumChange();
@@ -617,6 +633,7 @@
 
   function applySettingsToInputs() {
     state.settings.standaardTijd = normalizeTimeHHMM(state.settings.standaardTijd);
+    document.getElementById('scriptUrl').value = state.scriptUrl || '';
     document.getElementById('setDroogGewicht').value = state.settings.droogGewicht;
     document.getElementById('setStandaardTijd').value = state.settings.standaardTijd;
     document.getElementById('setHerhaling').value = state.settings.herhaling || 'Om de dag';
@@ -969,8 +986,13 @@
     }
     showToast('Rij verwijderen...');
     try {
-      const json = await callServer('deleteRowServer', rowIndex);
-      applyPayload(json);
+      if (hasGoogleScriptBridge()) {
+        const json = await callServer('deleteRowServer', rowIndex);
+        applyPayload(json);
+      } else {
+        await postToScriptUrl({ action: 'deleteRow', rowIndex });
+        await syncFromSheet();
+      }
       if (state.currentRowIndex === rowIndex) {
         newSession();
       }
@@ -1023,7 +1045,7 @@
       }
     }
     if (parseDDMMYYHHMM(startEl.value) && (!parseDDMMYYHHMM(stopEl.value) || !state.stopManualOverride)) {
-      const hrs = (herhalen === 'Om de dag') ? 7 : 4;
+      const hrs = (herhaling === 'Om de dag') ? 7 : 4;
       stopEl.value = addHoursToDDMMYYHHMM(startEl.value, hrs);
     }
     recalculate(true);
@@ -1064,9 +1086,15 @@
 
     showToast('Opslaan in Google Sheet...');
     try {
-      await callServer('saveSettingsServer', state.settings);
-      const json = await callServer('saveRowServer', state.currentRowIndex, rowData);
-      applyPayload(json, true);
+      if (hasGoogleScriptBridge()) {
+        await callServer('saveSettingsServer', state.settings);
+        const json = await callServer('saveRowServer', state.currentRowIndex, rowData);
+        applyPayload(json, true);
+      } else {
+        await postToScriptUrl({ action: 'saveSettings', settings: state.settings });
+        await postToScriptUrl({ action: 'saveRow', rowIndex: state.currentRowIndex, data: rowData });
+        await syncFromSheet();
+      }
       showToast('Opgeslagen en verwerkt in Google Sheet!');
     } catch (err) {
       showToast('Fout bij opslaan in Google Sheet');
@@ -1076,14 +1104,20 @@
   async function persistSettingsToSheet() {
     cacheSettingsLocally();
     try {
-      const json = await callServer('saveSettingsServer', state.settings);
-      applyPayload(json, false);
+      if (hasGoogleScriptBridge()) {
+        const json = await callServer('saveSettingsServer', state.settings);
+        applyPayload(json, false);
+      } else if ((document.getElementById('scriptUrl').value || state.scriptUrl || '').trim()) {
+        await postToScriptUrl({ action: 'saveSettings', settings: state.settings });
+      }
     } catch (err) {
       // Lokaal staat het alvast opgeslagen
     }
   }
 
   async function saveSettings() {
+    state.scriptUrl = (document.getElementById('scriptUrl').value || '').trim();
+    localStorage.setItem('dialyse_script_url', state.scriptUrl);
     state.settings.droogGewicht = parseFloat(document.getElementById('setDroogGewicht').value) || 118.0;
     state.settings.standaardTijd = normalizeTimeHHMM(document.getElementById('setStandaardTijd').value);
     state.settings.herhaling = document.getElementById('setHerhaling').value;
@@ -1124,15 +1158,26 @@
   }
 
   async function syncFromSheet() {
+    state.scriptUrl = (document.getElementById('scriptUrl').value || state.scriptUrl || '').trim();
+    localStorage.setItem('dialyse_script_url', state.scriptUrl);
     applySettingsToInputs();
     showToast('Synchroniseren...');
     try {
-      const json = await callServer('getInitialAppData');
+      let json = null;
+      if (hasGoogleScriptBridge()) {
+        json = await callServer('getInitialAppData');
+      } else if (state.scriptUrl) {
+        json = await fetchFromScriptUrl();
+      } else {
+        recalculate(true);
+        showToast('Vul bij Instellingen de Script URL in of open via Apps Script');
+        return;
+      }
       applyPayload(json, true);
       showToast('Gesynchroniseerd met Google Sheet');
     } catch (err) {
       recalculate(true);
-      showToast('Lokaal actief (open vanuit Google Sheet / Apps Script)');
+      showToast('Fout bij synchroniseren. Controleer de Script URL of Apps Script.');
     }
   }
 
