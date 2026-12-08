@@ -110,9 +110,12 @@
 
   <div id="viewForm">
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <span id="statusBadge" class="badge status-Open">Open</span>
-        <span id="rowIndicator" style="font-size:0.8rem; color:var(--muted);">Nieuwe rij (Rij 2)</span>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <div>
+          <span id="statusBadge" class="badge status-Open">Open</span>
+          <span id="rowIndicator" style="font-size:0.8rem; color:var(--muted); margin-left:6px;">Nieuwe rij (Rij 2)</span>
+        </div>
+        <button type="button" class="btn-outline" onclick="forceSyncTimesFromAfspraak()">⏱ Tijden uit Afspraak</button>
       </div>
 
       <div class="grid">
@@ -137,15 +140,15 @@
         </div>
         <div class="field">
           <label>Afspraak datum/tijd</label>
-          <input type="datetime-local" id="AfspraakDatum" onchange="onAfspraakDatumChange()">
+          <input type="datetime-local" id="AfspraakDatum" oninput="onAfspraakDatumChange()" onchange="onAfspraakDatumChange()" onblur="onAfspraakDatumChange()">
         </div>
         <div class="field">
           <label>Start datum/tijd (bewerkbaar)</label>
-          <input type="datetime-local" id="StartDatum" onchange="onStartDatumChange()">
+          <input type="datetime-local" id="StartDatum" oninput="onStartDatumChange()" onchange="onStartDatumChange()" onblur="onStartDatumChange()">
         </div>
         <div class="field">
           <label>Stop datum/tijd (bewerkbaar)</label>
-          <input type="datetime-local" id="StopDatum" onchange="onStopDatumChange()">
+          <input type="datetime-local" id="StopDatum" oninput="onStopDatumChange()" onchange="onStopDatumChange()" onblur="onStopDatumChange()">
         </div>
         <div class="field">
           <label>Duur (uu:mm)</label>
@@ -317,8 +320,10 @@
     currentRowIndex: null,
     ufManualOverride: false,
     manualStatusOverride: false,
+    startManualOverride: false,
     stopManualOverride: false,
-    lastAutoStartFromAfspraak: '',
+    lastKnownAfspraak: '',
+    lastKnownStart: '',
     selectedNurses: [],
     settings: {
       droogGewicht: 118.0,
@@ -378,43 +383,74 @@
     return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  function applyStopFromStart() {
+  function applyStopFromStart(force = false) {
     const startVal = document.getElementById('StartDatum').value;
     if (!startVal) return;
+    if (!force && state.stopManualOverride) return;
     const herhaling = document.getElementById('Herhalen').value;
     const hoursToAdd = (herhaling === 'Om de dag') ? 7 : 4;
-    document.getElementById('StopDatum').value = addHoursToIso(startVal, hoursToAdd);
+    const nextStop = addHoursToIso(startVal, hoursToAdd);
+    if (nextStop) {
+      document.getElementById('StopDatum').value = nextStop;
+      state.stopManualOverride = false;
+    }
+  }
+
+  function forceSyncTimesFromAfspraak() {
+    const afspraakVal = document.getElementById('AfspraakDatum').value;
+    if (!afspraakVal) {
+      showToast('Vul eerst Afspraak datum/tijd in');
+      return;
+    }
+    state.startManualOverride = false;
     state.stopManualOverride = false;
+    document.getElementById('StartDatum').value = afspraakVal;
+    state.lastKnownAfspraak = afspraakVal;
+    state.lastKnownStart = afspraakVal;
+    applyStopFromStart(true);
+    recalculate();
+    showToast('Start en Stop automatisch ingevuld');
   }
 
   function onAfspraakDatumChange() {
     const afspraakVal = document.getElementById('AfspraakDatum').value;
+    if (!afspraakVal || afspraakVal === state.lastKnownAfspraak) {
+      recalculate();
+      return;
+    }
+    state.lastKnownAfspraak = afspraakVal;
     const startEl = document.getElementById('StartDatum');
-    // Neem Afspraak datum/tijd automatisch over in Start datum/tijd (bewerkbaar)
-    if (afspraakVal && (!startEl.value || startEl.value === state.lastAutoStartFromAfspraak)) {
+    if (!state.startManualOverride || !startEl.value) {
       startEl.value = afspraakVal;
-      state.lastAutoStartFromAfspraak = afspraakVal;
-      applyStopFromStart();
+      state.lastKnownStart = afspraakVal;
+      applyStopFromStart(false);
     }
     recalculate();
   }
 
   function onStartDatumChange() {
-    // Gebruiker heeft Start datum/tijd handmatig aangepast -> Stop automatisch herberekenen
-    applyStopFromStart();
+    const startVal = document.getElementById('StartDatum').value;
+    if (!startVal) {
+      recalculate();
+      return;
+    }
+    if (startVal !== state.lastKnownStart) {
+      state.lastKnownStart = startVal;
+      if (startVal !== document.getElementById('AfspraakDatum').value) {
+        state.startManualOverride = true;
+      }
+      applyStopFromStart(false);
+    }
     recalculate();
   }
 
   function onStopDatumChange() {
-    // Gebruiker heeft Stop datum/tijd handmatig aangepast -> behouden tenzij Start of Herhalen wijzigt
     state.stopManualOverride = true;
     recalculate();
   }
 
   function onHerhalenChange() {
-    if (document.getElementById('StartDatum').value) {
-      applyStopFromStart();
-    }
+    applyStopFromStart(true);
     recalculate();
   }
 
@@ -575,8 +611,10 @@
     state.currentRowIndex = null;
     state.ufManualOverride = false;
     state.manualStatusOverride = false;
+    state.startManualOverride = false;
     state.stopManualOverride = false;
-    state.lastAutoStartFromAfspraak = '';
+    state.lastKnownAfspraak = '';
+    state.lastKnownStart = '';
     state.selectedNurses = [];
     document.getElementById('rowIndicator').textContent = 'Nieuwe rij (Rij 2)';
     document.getElementById('Status').value = 'Open';
@@ -607,17 +645,20 @@
     state.currentRowIndex = row._rowIndex;
     state.ufManualOverride = row['Uf ingesteld'] !== '' && row['Uf ingesteld'] !== undefined;
     state.manualStatusOverride = false;
-    state.stopManualOverride = Boolean(row['Stop datum/tijd']);
     const afsIso = toInputDateTime(row['Afspraak datum/tijd']);
     const startIso = toInputDateTime(row['Start datum/tijd']);
-    state.lastAutoStartFromAfspraak = (afsIso && startIso === afsIso) ? afsIso : '';
+    const stopIso = toInputDateTime(row['Stop datum/tijd']);
+    state.lastKnownAfspraak = afsIso;
+    state.lastKnownStart = startIso;
+    state.startManualOverride = Boolean(startIso && afsIso && startIso !== afsIso);
+    state.stopManualOverride = Boolean(stopIso);
     state.selectedNurses = row['Verpleging'] ? String(row['Verpleging']).split(',').map(s => s.trim()).filter(Boolean) : [];
 
     document.getElementById('rowIndicator').textContent = `Bewerkt rij ${row._rowIndex}`;
     document.getElementById('Status').value = row['Status'] || 'Open';
     document.getElementById('AfspraakDatum').value = afsIso;
     document.getElementById('StartDatum').value = startIso;
-    document.getElementById('StopDatum').value = toInputDateTime(row['Stop datum/tijd']);
+    document.getElementById('StopDatum').value = stopIso;
     document.getElementById('PreGewicht').value = row['Pre gewicht'] !== '' ? row['Pre gewicht'] : '';
     document.getElementById('PostGewicht').value = row['Post gewicht'] !== '' ? row['Post gewicht'] : '';
     document.getElementById('DroogGewicht').value = row['Droog gewicht'] !== '' && row['Droog gewicht'] !== undefined ? row['Droog gewicht'] : (state.settings.droogGewicht || 118.0);
@@ -701,6 +742,13 @@
       showToast('Stel eerst je Google Script URL in bij Instellingen');
       switchTab('settings');
       return;
+    }
+    // Zorg dat Start en Stop ook bij opslaan kloppen als ze nog niet handmatig zijn overschreven
+    const afsVal = document.getElementById('AfspraakDatum').value;
+    const startEl = document.getElementById('StartDatum');
+    if (afsVal && (!startEl.value || !state.startManualOverride)) {
+      startEl.value = afsVal;
+      applyStopFromStart(false);
     }
     recalculate(true);
 
