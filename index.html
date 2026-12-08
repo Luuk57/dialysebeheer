@@ -11,15 +11,11 @@
   <style>
     :root {
       --primary: #0284c7;
-      --primary-dark: #0369a1;
       --bg: #f1f5f9;
       --card: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
       --border: #cbd5e1;
-      --green: #16a34a;
-      --orange: #ea580c;
-      --red: #dc2626;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
@@ -31,16 +27,14 @@
     header h1 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
     .header-actions { display: flex; gap: 8px; }
     button {
-      border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer;
-      font-size: 0.9rem; transition: opacity 0.15s;
+      border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer; font-size: 0.9rem;
     }
-    button:active { opacity: 0.8; }
     .btn-primary { background: var(--primary); color: white; }
     .btn-white { background: rgba(255,255,255,0.2); color: white; }
     .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
     .container { max-width: 900px; margin: 0 auto; padding: 14px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-    .tab { flex: 1; padding: 10px; background: white; border-radius: 8px; text-align: center; font-weight: 600; color: var(--muted); border: 1px solid var(--border); }
+    .tab { flex: 1; padding: 10px; background: white; border-radius: 8px; text-align: center; font-weight: 600; color: var(--muted); border: 1px solid var(--border); cursor: pointer; }
     .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -58,7 +52,7 @@
     .status-Afspraak { background: #fef08a; color: #854d0e; }
     .status-Bezig { background: #bae6fd; color: #075985; }
     .status-Gereed { background: #bbf7d0; color: #166534; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .chip {
       background: #e0f2fe; color: #0369a1; padding: 5px 10px; border-radius: 999px; font-size: 0.82rem;
       display: inline-flex; align-items: center; gap: 6px; font-weight: 600;
@@ -92,7 +86,7 @@
 </header>
 
 <div class="container">
-  <div id="setupBanner" class="card hidden" style="border-left: 4px solid var(--orange);">
+  <div id="setupBanner" class="card hidden" style="border-left: 4px solid #ea580c;">
     <strong>Koppel je Google Sheet:</strong> Plak je Google Apps Script Web-app URL in het tabblad <em>Instellingen</em>.
   </div>
 
@@ -111,8 +105,8 @@
 
       <div class="grid">
         <div class="field">
-          <label>Status (Automatisch)</label>
-          <select id="Status" onchange="recalculate()">
+          <label>Status</label>
+          <select id="Status" onchange="onManualStatusChange()">
             <option value="Open">Open</option>
             <option value="Afspraak gestart">Afspraak gestart</option>
             <option value="Bezig">Bezig</option>
@@ -156,7 +150,7 @@
         </div>
         <div class="field">
           <label>Droog gewicht (kg)</label>
-          <input type="number" step="0.1" id="DroogGewicht" value="118.0" oninput="recalculate()">
+          <input type="number" step="0.1" id="DroogGewicht" value="118.0" oninput="onDroogGewichtInput()">
         </div>
         <div class="field">
           <label>Post gewicht (kg)</label>
@@ -168,7 +162,7 @@
         </div>
         <div class="field">
           <label>Uf ingesteld (L)</label>
-          <input type="number" step="0.1" id="UfIngesteld" oninput="manualUfChanged()">
+          <input type="number" step="0.1" id="UfIngesteld" oninput="onUfIngesteldInput()">
         </div>
         <div class="field">
           <label>Uf werkelijk (L)</label>
@@ -185,24 +179,26 @@
       <div class="grid">
         <div class="field">
           <label>Kant</label>
-          <input type="text" id="Kant" placeholder="Bijv. Links / Rechts">
+          <input type="text" id="Kant" placeholder="Bijv. Links / Rechts" oninput="onRememberFieldInput('kant', this.value)">
         </div>
         <div class="field">
           <label>Bed</label>
-          <input type="text" id="Bed" placeholder="Bednummer">
+          <input type="text" id="Bed" placeholder="Bednummer" oninput="onRememberFieldInput('bed', this.value)">
         </div>
         <div class="field">
           <label>Machine</label>
-          <input type="text" id="Machine" placeholder="Machinenummer">
+          <input type="text" id="Machine" placeholder="Machinenummer" oninput="onRememberFieldInput('machine', this.value)">
         </div>
       </div>
 
       <div class="field" style="margin-top:12px;">
-        <label>Verpleging (Zelflerend - kies of typ nieuwe naam)</label>
-        <div style="display:flex; gap:8px;">
-          <input type="text" id="VerplegingInput" list="verplegingDatalist" placeholder="Kies of typ naam...">
-          <datalist id="verplegingDatalist"></datalist>
-          <button type="button" class="btn-outline" onclick="addNurse()">+ Toevoegen</button>
+        <label>Verpleging (Zelflerende dropdown - kies uit lijst of voeg nieuwe naam toe)</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="VerplegingSelect" style="flex:1; min-width:160px;" onchange="onNurseDropdownSelect(this.value)">
+            <option value="">-- Kies uit opgeslagen verpleging --</option>
+          </select>
+          <input type="text" id="VerplegingNieuw" style="flex:1; min-width:160px;" placeholder="Nieuwe naam toevoegen...">
+          <button type="button" class="btn-outline" onclick="addNewNurse()">+ Opslaan &amp; Kies</button>
         </div>
         <div class="chips" id="nurseChips"></div>
       </div>
@@ -299,9 +295,9 @@
     scriptUrl: localStorage.getItem('dialyse_script_url') || '',
     rows: [],
     currentRowIndex: null,
-    ufManuallyEdited: false,
+    ufManualOverride: false,
+    manualStatusOverride: false,
     selectedNurses: [],
-    autoCreatedNextForRow: null,
     settings: {
       droogGewicht: 118.0,
       kant: '',
@@ -334,11 +330,11 @@
     if (!nlStr) return '';
     if (nlStr instanceof Date || String(nlStr).includes('T')) {
       const d = new Date(nlStr);
-      if (isNaN(d)) return '';
+      if (isNaN(d.getTime())) return '';
       const pad = n => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
-    const m = String(nlStr).match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/);
+    const m = String(nlStr).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/);
     if (!m) return '';
     return `${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}`;
   }
@@ -346,24 +342,45 @@
   function toSheetDateTime(isoStr) {
     if (!isoStr) return '';
     const d = new Date(isoStr);
-    if (isNaN(d)) return '';
+    if (isNaN(d.getTime())) return '';
     const pad = n => String(n).padStart(2, '0');
     return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  function manualUfChanged() {
-    state.ufManuallyEdited = true;
+  function onManualStatusChange() {
+    state.manualStatusOverride = true;
     recalculate(false);
   }
 
-  function recalculate(checkAutoStatus = true) {
+  function onDroogGewichtInput() {
+    const val = parseFloat(document.getElementById('DroogGewicht').value);
+    if (!isNaN(val)) {
+      state.settings.droogGewicht = val;
+      document.getElementById('setDroogGewicht').value = val;
+    }
+    recalculate();
+  }
+
+  function onRememberFieldInput(fieldKey, val) {
+    state.settings[fieldKey] = val;
+    if (fieldKey === 'kant') document.getElementById('setKant').value = val;
+    if (fieldKey === 'bed') document.getElementById('setBed').value = val;
+    if (fieldKey === 'machine') document.getElementById('setMachine').value = val;
+  }
+
+  function onUfIngesteldInput() {
+    state.ufManualOverride = true;
+    recalculate();
+  }
+
+  function recalculate(allowAutoStatus = true) {
     const now = new Date();
     const afspraakVal = document.getElementById('AfspraakDatum').value;
     const startVal = document.getElementById('StartDatum').value;
     const stopVal = document.getElementById('StopDatum').value;
     let status = document.getElementById('Status').value;
 
-    if (checkAutoStatus) {
+    if (allowAutoStatus && !state.manualStatusOverride) {
       if (stopVal && now >= new Date(stopVal)) {
         status = 'Gereed';
       } else if (startVal && now >= new Date(startVal)) {
@@ -412,7 +429,7 @@
       else if (ufAdvies >= 4.0) ufAdviesEl.classList.add('uf-orange');
       else ufAdviesEl.classList.add('uf-green');
 
-      if (!state.ufManuallyEdited) {
+      if (!state.ufManualOverride) {
         ufIngesteldEl.value = ufAdvies.toFixed(2);
       }
     } else {
@@ -435,25 +452,47 @@
   }
 
   function renderNurseUI() {
-    const dl = document.getElementById('verplegingDatalist');
-    dl.innerHTML = state.settings.verplegingLijst.map(n => `<option value="${n}">`).join('');
+    const sel = document.getElementById('VerplegingSelect');
+    const options = ['<option value="">-- Kies uit opgeslagen verpleging --</option>'];
+    state.settings.verplegingLijst.forEach(n => {
+      options.push(`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`);
+    });
+    sel.innerHTML = options.join('');
+
     const chips = document.getElementById('nurseChips');
     chips.innerHTML = state.selectedNurses.map((n, idx) =>
-      `<div class="chip">${n} <span onclick="removeNurse(${idx})">×</span></div>`
+      `<div class="chip">${escapeHtml(n)} <span onclick="removeNurse(${idx})">×</span></div>`
     ).join('');
   }
 
-  function addNurse() {
-    const input = document.getElementById('VerplegingInput');
+  function escapeHtml(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function onNurseDropdownSelect(name) {
+    if (!name) return;
+    if (!state.selectedNurses.includes(name)) {
+      state.selectedNurses.push(name);
+    }
+    document.getElementById('VerplegingSelect').value = '';
+    renderNurseUI();
+  }
+
+  async function addNewNurse() {
+    const input = document.getElementById('VerplegingNieuw');
     const name = input.value.trim();
     if (!name) return;
-    if (!state.selectedNurses.includes(name)) state.selectedNurses.push(name);
+
     if (!state.settings.verplegingLijst.includes(name)) {
       state.settings.verplegingLijst.push(name);
-      persistSettingsToSheet();
+      await persistSettingsToSheet();
+    }
+    if (!state.selectedNurses.includes(name)) {
+      state.selectedNurses.push(name);
     }
     input.value = '';
     renderNurseUI();
+    showToast(`"${name}" toegevoegd aan Instellingen`);
   }
 
   function removeNurse(idx) {
@@ -461,30 +500,10 @@
     renderNurseUI();
   }
 
-  function calculateNextAppointment(stopIso, herhaling, standaardTijd) {
-    const base = new Date(stopIso);
-    const [hh, mm] = (standaardTijd || '08:00').split(':').map(Number);
-    let next = new Date(base);
-
-    if (herhaling === 'Elke Dag') {
-      next.setDate(next.getDate() + 1);
-    } else if (herhaling === 'Om de dag') {
-      next.setDate(next.getDate() + 2);
-    } else if (herhaling === 'Ma-Wo-Vrij') {
-      do { next.setDate(next.getDate() + 1); } while (![1, 3, 5].includes(next.getDay()));
-    } else if (herhaling === 'Di-Do-Za') {
-      do { next.setDate(next.getDate() + 1); } while (![2, 4, 6].includes(next.getDay()));
-    } else {
-      return '';
-    }
-    next.setHours(hh || 8, mm || 0, 0, 0);
-    const pad = n => String(n).padStart(2, '0');
-    return `${pad(next.getDate())}/${pad(next.getMonth()+1)}/${next.getFullYear()} ${pad(next.getHours())}:${pad(next.getMinutes())}`;
-  }
-
   function newSession() {
     state.currentRowIndex = null;
-    state.ufManuallyEdited = false;
+    state.ufManualOverride = false;
+    state.manualStatusOverride = false;
     state.selectedNurses = [];
     document.getElementById('rowIndicator').textContent = 'Nieuwe rij (Rij 2)';
     document.getElementById('Status').value = 'Open';
@@ -507,30 +526,31 @@
     document.getElementById('ShuntflowMeting').checked = false;
     document.getElementById('Verslag').value = '';
     renderNurseUI();
-    recalculate(false);
+    recalculate(true);
     switchTab('form');
   }
 
   function loadRowIntoForm(row) {
     state.currentRowIndex = row._rowIndex;
-    state.ufManuallyEdited = Boolean(row['Uf ingesteld']);
+    state.ufManualOverride = row['Uf ingesteld'] !== '' && row['Uf ingesteld'] !== undefined;
+    state.manualStatusOverride = false;
     state.selectedNurses = row['Verpleging'] ? String(row['Verpleging']).split(',').map(s => s.trim()).filter(Boolean) : [];
     document.getElementById('rowIndicator').textContent = `Bewerkt rij ${row._rowIndex}`;
     document.getElementById('Status').value = row['Status'] || 'Open';
     document.getElementById('AfspraakDatum').value = toInputDateTime(row['Afspraak datum/tijd']);
     document.getElementById('StartDatum').value = toInputDateTime(row['Start datum/tijd']);
     document.getElementById('StopDatum').value = toInputDateTime(row['Stop datum/tijd']);
-    document.getElementById('PreGewicht').value = row['Pre gewicht'] || '';
-    document.getElementById('PostGewicht').value = row['Post gewicht'] || '';
-    document.getElementById('DroogGewicht').value = row['Droog gewicht'] || state.settings.droogGewicht || 118.0;
-    document.getElementById('UfIngesteld').value = row['Uf ingesteld'] || '';
+    document.getElementById('PreGewicht').value = row['Pre gewicht'] !== '' ? row['Pre gewicht'] : '';
+    document.getElementById('PostGewicht').value = row['Post gewicht'] !== '' ? row['Post gewicht'] : '';
+    document.getElementById('DroogGewicht').value = row['Droog gewicht'] !== '' && row['Droog gewicht'] !== undefined ? row['Droog gewicht'] : (state.settings.droogGewicht || 118.0);
+    document.getElementById('UfIngesteld').value = row['Uf ingesteld'] !== '' ? row['Uf ingesteld'] : '';
     document.getElementById('Kant').value = row['Kant'] || state.settings.kant || '';
     document.getElementById('Bed').value = row['Bed'] || state.settings.bed || '';
     document.getElementById('Machine').value = row['Machine'] || state.settings.machine || '';
     document.getElementById('Herhalen').value = row['Herhalen'] || state.settings.herhaling || 'Om de dag';
-    document.getElementById('Fragmin2500').value = row['Fragmin 2500'] || '';
-    document.getElementById('Fragmin5000').value = row['Fragmin 5000'] || '';
-    document.getElementById('ShuntflowResultaat').value = row['Shuntflow resultaat'] || '';
+    document.getElementById('Fragmin2500').value = row['Fragmin 2500'] !== '' ? row['Fragmin 2500'] : '';
+    document.getElementById('Fragmin5000').value = row['Fragmin 5000'] !== '' ? row['Fragmin 5000'] : '';
+    document.getElementById('ShuntflowResultaat').value = row['Shuntflow resultaat'] !== '' ? row['Shuntflow resultaat'] : '';
     document.getElementById('Epo').checked = row['Epo'] === true || row['Epo'] === 'Ja';
     document.getElementById('Venofer').checked = row['Venofer'] === true || row['Venofer'] === 'Ja';
     document.getElementById('ShuntflowMeting').checked = row['Shuntflow meting'] === true || row['Shuntflow meting'] === 'Ja';
@@ -548,10 +568,7 @@
     }
     recalculate(true);
 
-    const stopIso = document.getElementById('StopDatum').value;
-    const status = document.getElementById('Status').value;
     const herhalen = document.getElementById('Herhalen').value;
-
     state.settings.kant = document.getElementById('Kant').value;
     state.settings.bed = document.getElementById('Bed').value;
     state.settings.machine = document.getElementById('Machine').value;
@@ -559,10 +576,10 @@
     state.settings.herhaling = herhalen;
 
     const rowData = {
-      'Status': status,
+      'Status': document.getElementById('Status').value,
       'Afspraak datum/tijd': toSheetDateTime(document.getElementById('AfspraakDatum').value),
       'Start datum/tijd': toSheetDateTime(document.getElementById('StartDatum').value),
-      'Stop datum/tijd': toSheetDateTime(stopIso),
+      'Stop datum/tijd': toSheetDateTime(document.getElementById('StopDatum').value),
       'Duur': document.getElementById('Duur').value,
       'Verpleging': state.selectedNurses.join(', '),
       'Kant': state.settings.kant,
@@ -591,29 +608,7 @@
       body: JSON.stringify({ action: 'saveRow', rowIndex: state.currentRowIndex, data: rowData })
     });
     await persistSettingsToSheet();
-
-    if (status === 'Gereed' && stopIso && herhalen !== 'Datum' && state.autoCreatedNextForRow !== stopIso) {
-      const nextDateStr = calculateNextAppointment(stopIso, herhalen, state.settings.standaardTijd);
-      if (nextDateStr) {
-        state.autoCreatedNextForRow = stopIso;
-        const nextRow = {
-          'Status': 'Open',
-          'Afspraak datum/tijd': nextDateStr,
-          'Kant': state.settings.kant,
-          'Bed': state.settings.bed,
-          'Machine': state.settings.machine,
-          'Droog gewicht': state.settings.droogGewicht,
-          'Herhalen': herhalen
-        };
-        await fetch(state.scriptUrl, {
-          method: 'POST',
-          body: JSON.stringify({ action: 'saveRow', rowIndex: null, data: nextRow })
-        });
-        showToast(`Opgeslagen + nieuwe afspraak (${nextDateStr}) in rij 2!`);
-      }
-    } else {
-      showToast('Sessie opgeslagen!');
-    }
+    showToast('Opgeslagen en verwerkt in Google Sheet!');
     await syncFromSheet();
   }
 
@@ -686,13 +681,13 @@
     container.innerHTML = state.rows.map((r, idx) => `
       <div class="session-item">
         <div>
-          <strong>${r['Afspraak datum/tijd'] || r['Start datum/tijd'] || 'Geen datum'}</strong>
+          <strong>${escapeHtml(r['Afspraak datum/tijd'] || r['Start datum/tijd'] || 'Geen datum')}</strong>
           <div style="font-size:0.82rem; color:var(--muted);">
-            Pre: ${r['Pre gewicht'] || '-'} kg | Post: ${r['Post gewicht'] || '-'} kg | UF: ${r['Uf werkelijk'] || r['Uf advies'] || '-'} L
+            Pre: ${escapeHtml(r['Pre gewicht'] || '-')} kg | Post: ${escapeHtml(r['Post gewicht'] || '-')} kg | UF: ${escapeHtml(r['Uf werkelijk'] || r['Uf advies'] || '-')} L
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <span class="badge status-${String(r['Status'] || 'Open').split(' ')[0]}">${r['Status'] || 'Open'}</span>
+          <span class="badge status-${String(r['Status'] || 'Open').split(' ')[0]}">${escapeHtml(r['Status'] || 'Open')}</span>
           <button class="btn-outline" onclick='loadRowIntoForm(state.rows[${idx}])'>Open</button>
         </div>
       </div>
