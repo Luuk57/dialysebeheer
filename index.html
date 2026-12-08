@@ -275,7 +275,7 @@
       </div>
       <div class="field">
         <label>Standaard Afspraaktijd (nieuwe rij 2)</label>
-        <input type="time" id="setStandaardTijd" value="08:00">
+        <input type="time" id="setStandaardTijd" value="08:00" oninput="onStandaardTijdChange()" onchange="onStandaardTijdChange()">
       </div>
       <div class="field">
         <label>Standaard Herhaling</label>
@@ -313,6 +313,17 @@
     navigator.serviceWorker.register('./sw.js');
   }
 
+  function normalizeTimeHHMM(val) {
+    if (!val) return '08:00';
+    const match = String(val).trim().match(/(\d{1,2}):(\d{2})/);
+    if (!match) return '08:00';
+    const hh = String(Math.min(23, Math.max(0, Number(match[1])))).padStart(2, '0');
+    const mm = String(Math.min(59, Math.max(0, Number(match[2])))).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  const savedLocalSettings = JSON.parse(localStorage.getItem('dialyse_settings_cache') || '{}');
+
   let state = {
     scriptUrl: localStorage.getItem('dialyse_script_url') || '',
     rows: [],
@@ -332,9 +343,33 @@
       machine: '',
       standaardTijd: '08:00',
       herhaling: 'Om de dag',
-      verplegingLijst: []
+      verplegingLijst: [],
+      ...savedLocalSettings,
+      standaardTijd: normalizeTimeHHMM(savedLocalSettings.standaardTijd || '08:00')
     }
   };
+
+  function cacheSettingsLocally() {
+    state.settings.standaardTijd = normalizeTimeHHMM(state.settings.standaardTijd);
+    localStorage.setItem('dialyse_settings_cache', JSON.stringify(state.settings));
+  }
+
+  function onStandaardTijdChange() {
+    state.settings.standaardTijd = normalizeTimeHHMM(document.getElementById('setStandaardTijd').value);
+    document.getElementById('setStandaardTijd').value = state.settings.standaardTijd;
+    cacheSettingsLocally();
+  }
+
+  function applySettingsToInputs() {
+    state.settings.standaardTijd = normalizeTimeHHMM(state.settings.standaardTijd);
+    document.getElementById('setDroogGewicht').value = state.settings.droogGewicht;
+    document.getElementById('setStandaardTijd').value = state.settings.standaardTijd;
+    document.getElementById('setHerhaling').value = state.settings.herhaling || 'Om de dag';
+    document.getElementById('setKant').value = state.settings.kant || '';
+    document.getElementById('setBed').value = state.settings.bed || '';
+    document.getElementById('setMachine').value = state.settings.machine || '';
+    cacheSettingsLocally();
+  }
 
   function showToast(msg) {
     const t = document.getElementById('toast');
@@ -351,6 +386,9 @@
     const cap = tab.charAt(0).toUpperCase() + tab.slice(1);
     document.getElementById('view' + cap).classList.remove('hidden');
     document.getElementById('tab' + cap).classList.add('active');
+    if (tab === 'settings') {
+      applySettingsToInputs();
+    }
   }
 
   function toInputDateTime(nlStr) {
@@ -464,6 +502,7 @@
     if (!isNaN(val)) {
       state.settings.droogGewicht = val;
       document.getElementById('setDroogGewicht').value = val;
+      cacheSettingsLocally();
     }
     recalculate();
   }
@@ -473,6 +512,7 @@
     if (fieldKey === 'kant') document.getElementById('setKant').value = val;
     if (fieldKey === 'bed') document.getElementById('setBed').value = val;
     if (fieldKey === 'machine') document.getElementById('setMachine').value = val;
+    cacheSettingsLocally();
   }
 
   function onUfIngesteldInput() {
@@ -592,6 +632,7 @@
 
     if (!state.settings.verplegingLijst.includes(name)) {
       state.settings.verplegingLijst.push(name);
+      cacheSettingsLocally();
       await persistSettingsToSheet();
     }
     if (!state.selectedNurses.includes(name)) {
@@ -743,7 +784,6 @@
       switchTab('settings');
       return;
     }
-    // Zorg dat Start en Stop ook bij opslaan kloppen als ze nog niet handmatig zijn overschreven
     const afsVal = document.getElementById('AfspraakDatum').value;
     const startEl = document.getElementById('StartDatum');
     if (afsVal && (!startEl.value || !state.startManualOverride)) {
@@ -758,6 +798,7 @@
     state.settings.machine = document.getElementById('Machine').value;
     state.settings.droogGewicht = parseFloat(document.getElementById('DroogGewicht').value) || state.settings.droogGewicht;
     state.settings.herhaling = herhalen;
+    cacheSettingsLocally();
 
     const rowData = {
       'Status': document.getElementById('Status').value,
@@ -797,6 +838,7 @@
   }
 
   async function persistSettingsToSheet() {
+    cacheSettingsLocally();
     if (!state.scriptUrl) return;
     await fetch(state.scriptUrl, {
       method: 'POST',
@@ -808,20 +850,22 @@
     state.scriptUrl = document.getElementById('scriptUrl').value.trim();
     localStorage.setItem('dialyse_script_url', state.scriptUrl);
     state.settings.droogGewicht = parseFloat(document.getElementById('setDroogGewicht').value) || 118.0;
-    state.settings.standaardTijd = document.getElementById('setStandaardTijd').value || '08:00';
+    state.settings.standaardTijd = normalizeTimeHHMM(document.getElementById('setStandaardTijd').value);
     state.settings.herhaling = document.getElementById('setHerhaling').value;
     state.settings.kant = document.getElementById('setKant').value;
     state.settings.bed = document.getElementById('setBed').value;
     state.settings.machine = document.getElementById('setMachine').value;
 
+    applySettingsToInputs();
     document.getElementById('setupBanner').classList.toggle('hidden', Boolean(state.scriptUrl));
     await persistSettingsToSheet();
-    showToast('Instellingen opgeslagen!');
+    showToast(`Instellingen opgeslagen (tijd: ${state.settings.standaardTijd})`);
     await syncFromSheet();
   }
 
   async function syncFromSheet() {
     document.getElementById('scriptUrl').value = state.scriptUrl;
+    applySettingsToInputs();
     if (!state.scriptUrl) {
       document.getElementById('setupBanner').classList.remove('hidden');
       return;
@@ -833,15 +877,16 @@
       const json = await res.json();
       state.rows = json.rows || [];
       state.headers = json.headers || [];
-      if (json.settings) state.settings = { ...state.settings, ...json.settings };
+      if (json.settings) {
+        const merged = { ...state.settings, ...json.settings };
+        merged.standaardTijd = normalizeTimeHHMM(json.settings.standaardTijd || state.settings.standaardTijd);
+        if (!Array.isArray(json.settings.verplegingLijst) || json.settings.verplegingLijst.length === 0) {
+          merged.verplegingLijst = state.settings.verplegingLijst || [];
+        }
+        state.settings = merged;
+      }
 
-      document.getElementById('setDroogGewicht').value = state.settings.droogGewicht;
-      document.getElementById('setStandaardTijd').value = state.settings.standaardTijd;
-      document.getElementById('setHerhaling').value = state.settings.herhaling;
-      document.getElementById('setKant').value = state.settings.kant;
-      document.getElementById('setBed').value = state.settings.bed;
-      document.getElementById('setMachine').value = state.settings.machine;
-
+      applySettingsToInputs();
       document.getElementById('rowCount').textContent = state.rows.length;
       renderSessionList();
       renderNurseUI();
@@ -883,6 +928,7 @@
     `).join('');
   }
 
+  applySettingsToInputs();
   setInterval(() => recalculate(true), 60000);
   syncFromSheet();
 </script>
