@@ -8,9 +8,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 96 C256 96 152 224 152 304 C152 361.4 198.6 408 256 408 C313.4 408 360 361.4 360 304 C360 224 256 96 256 96 Z' fill='%23ffffff'/%3E%3Cpath d='M174 308 L216 308 L236 264 L268 348 L292 288 L312 308 L338 308' fill='none' stroke='%230284c7' stroke-width='18' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 96 C256 96 152 224 152 304 C152 361.4 198.6 408 256 408 C313.4 408 360 361.4 360 304 C360 224 256 96 256 96 Z' fill='%23ffffff'/%3E%3Cpath d='M174 308 L216 308 L236 264 L268 348 L292 288 L312 308 L338 308' fill='none' stroke='%230284c7' stroke-width='18' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --primary: #0284c7;
+      --danger: #dc2626;
       --bg: #f1f5f9;
       --card: #ffffff;
       --text: #0f172a;
@@ -30,14 +32,15 @@
       border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer; font-size: 0.9rem;
     }
     .btn-primary { background: var(--primary); color: white; }
+    .btn-danger { background: #fee2e2; color: var(--danger); border: 1px solid #fca5a5; }
     .btn-white { background: rgba(255,255,255,0.2); color: white; }
     .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
-    .container { max-width: 900px; margin: 0 auto; padding: 14px; }
+    .container { max-width: 920px; margin: 0 auto; padding: 14px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
     .tab { flex: 1; padding: 10px; background: white; border-radius: 8px; text-align: center; font-weight: 600; color: var(--muted); border: 1px solid var(--border); cursor: pointer; }
     .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
     input, select, textarea {
@@ -61,15 +64,24 @@
     .checkbox-row { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; padding-top: 6px; }
     .checkbox-row label { display: flex; align-items: center; gap: 6px; font-size: 0.92rem; color: var(--text); cursor: pointer; }
     .checkbox-row input { width: 18px; height: 18px; }
+    .overview-toolbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+    }
     .session-item {
-      border-bottom: 1px solid #e2e8f0; padding: 12px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      border-bottom: 1px solid #e2e8f0; padding: 12px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
     }
     .session-item:last-child { border-bottom: none; }
+    .item-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     #toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #0f172a; color: white;
       padding: 10px 18px; border-radius: 999px; font-size: 0.88rem; display: none; z-index: 50;
     }
     .hidden { display: none !important; }
+    @media print {
+      header, .tabs, .overview-toolbar, .item-actions, #toast, #setupBanner { display: none !important; }
+      body { background: white; padding-bottom: 0; }
+      .card { box-shadow: none; border: 1px solid #e2e8f0; }
+    }
   </style>
 </head>
 <body>
@@ -115,7 +127,7 @@
         </div>
         <div class="field">
           <label>Herhalen</label>
-          <select id="Herhalen" onchange="recalculate()">
+          <select id="Herhalen" onchange="onHerhalenChange()">
             <option value="Om de dag">Om de dag</option>
             <option value="Elke Dag">Elke Dag</option>
             <option value="Ma-Wo-Vrij">Ma-Wo-Vrij</option>
@@ -125,15 +137,15 @@
         </div>
         <div class="field">
           <label>Afspraak datum/tijd</label>
-          <input type="datetime-local" id="AfspraakDatum" onchange="recalculate()">
+          <input type="datetime-local" id="AfspraakDatum" onchange="onAfspraakDatumChange()">
         </div>
         <div class="field">
-          <label>Start datum/tijd</label>
-          <input type="datetime-local" id="StartDatum" onchange="recalculate()">
+          <label>Start datum/tijd (bewerkbaar)</label>
+          <input type="datetime-local" id="StartDatum" onchange="onStartDatumChange()">
         </div>
         <div class="field">
-          <label>Stop datum/tijd</label>
-          <input type="datetime-local" id="StopDatum" onchange="recalculate()">
+          <label>Stop datum/tijd (bewerkbaar)</label>
+          <input type="datetime-local" id="StopDatum" onchange="onStopDatumChange()">
         </div>
         <div class="field">
           <label>Duur (uu:mm)</label>
@@ -238,6 +250,13 @@
   </div>
 
   <div id="viewList" class="card hidden">
+    <div class="overview-toolbar">
+      <strong>Overzicht sessies</strong>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-outline" onclick="exportToExcel()">📊 Excel</button>
+        <button type="button" class="btn-outline" onclick="exportToPdf()">📄 PDF</button>
+      </div>
+    </div>
     <div id="sessionsContainer">Geen gegevens geladen.</div>
   </div>
 
@@ -294,9 +313,12 @@
   let state = {
     scriptUrl: localStorage.getItem('dialyse_script_url') || '',
     rows: [],
+    headers: [],
     currentRowIndex: null,
     ufManualOverride: false,
     manualStatusOverride: false,
+    stopManualOverride: false,
+    lastAutoStartFromAfspraak: '',
     selectedNurses: [],
     settings: {
       droogGewicht: 118.0,
@@ -345,6 +367,55 @@
     if (isNaN(d.getTime())) return '';
     const pad = n => String(n).padStart(2, '0');
     return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function addHoursToIso(isoStr, hours) {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    d.setTime(d.getTime() + hours * 3600000);
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function applyStopFromStart() {
+    const startVal = document.getElementById('StartDatum').value;
+    if (!startVal) return;
+    const herhaling = document.getElementById('Herhalen').value;
+    const hoursToAdd = (herhaling === 'Om de dag') ? 7 : 4;
+    document.getElementById('StopDatum').value = addHoursToIso(startVal, hoursToAdd);
+    state.stopManualOverride = false;
+  }
+
+  function onAfspraakDatumChange() {
+    const afspraakVal = document.getElementById('AfspraakDatum').value;
+    const startEl = document.getElementById('StartDatum');
+    // Neem Afspraak datum/tijd automatisch over in Start datum/tijd (bewerkbaar)
+    if (afspraakVal && (!startEl.value || startEl.value === state.lastAutoStartFromAfspraak)) {
+      startEl.value = afspraakVal;
+      state.lastAutoStartFromAfspraak = afspraakVal;
+      applyStopFromStart();
+    }
+    recalculate();
+  }
+
+  function onStartDatumChange() {
+    // Gebruiker heeft Start datum/tijd handmatig aangepast -> Stop automatisch herberekenen
+    applyStopFromStart();
+    recalculate();
+  }
+
+  function onStopDatumChange() {
+    // Gebruiker heeft Stop datum/tijd handmatig aangepast -> behouden tenzij Start of Herhalen wijzigt
+    state.stopManualOverride = true;
+    recalculate();
+  }
+
+  function onHerhalenChange() {
+    if (document.getElementById('StartDatum').value) {
+      applyStopFromStart();
+    }
+    recalculate();
   }
 
   function onManualStatusChange() {
@@ -504,6 +575,8 @@
     state.currentRowIndex = null;
     state.ufManualOverride = false;
     state.manualStatusOverride = false;
+    state.stopManualOverride = false;
+    state.lastAutoStartFromAfspraak = '';
     state.selectedNurses = [];
     document.getElementById('rowIndicator').textContent = 'Nieuwe rij (Rij 2)';
     document.getElementById('Status').value = 'Open';
@@ -534,11 +607,16 @@
     state.currentRowIndex = row._rowIndex;
     state.ufManualOverride = row['Uf ingesteld'] !== '' && row['Uf ingesteld'] !== undefined;
     state.manualStatusOverride = false;
+    state.stopManualOverride = Boolean(row['Stop datum/tijd']);
+    const afsIso = toInputDateTime(row['Afspraak datum/tijd']);
+    const startIso = toInputDateTime(row['Start datum/tijd']);
+    state.lastAutoStartFromAfspraak = (afsIso && startIso === afsIso) ? afsIso : '';
     state.selectedNurses = row['Verpleging'] ? String(row['Verpleging']).split(',').map(s => s.trim()).filter(Boolean) : [];
+
     document.getElementById('rowIndicator').textContent = `Bewerkt rij ${row._rowIndex}`;
     document.getElementById('Status').value = row['Status'] || 'Open';
-    document.getElementById('AfspraakDatum').value = toInputDateTime(row['Afspraak datum/tijd']);
-    document.getElementById('StartDatum').value = toInputDateTime(row['Start datum/tijd']);
+    document.getElementById('AfspraakDatum').value = afsIso;
+    document.getElementById('StartDatum').value = startIso;
     document.getElementById('StopDatum').value = toInputDateTime(row['Stop datum/tijd']);
     document.getElementById('PreGewicht').value = row['Pre gewicht'] !== '' ? row['Pre gewicht'] : '';
     document.getElementById('PostGewicht').value = row['Post gewicht'] !== '' ? row['Post gewicht'] : '';
@@ -558,6 +636,64 @@
     renderNurseUI();
     recalculate(true);
     switchTab('form');
+  }
+
+  async function deleteRow(rowIndex) {
+    if (!state.scriptUrl) {
+      showToast('Stel eerst je Google Script URL in bij Instellingen');
+      return;
+    }
+    if (!confirm(`Weet je zeker dat je rij ${rowIndex} wilt verwijderen uit de Google Sheet?`)) {
+      return;
+    }
+    showToast('Rij verwijderen...');
+    await fetch(state.scriptUrl, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'deleteRow', rowIndex })
+    });
+    if (state.currentRowIndex === rowIndex) {
+      newSession();
+    }
+    showToast('Rij verwijderd');
+    await syncFromSheet();
+  }
+
+  function exportToPdf() {
+    switchTab('list');
+    setTimeout(() => window.print(), 100);
+  }
+
+  function exportToExcel() {
+    if (!state.rows.length) {
+      showToast('Geen gegevens om te exporteren');
+      return;
+    }
+    const cleanRows = state.rows.map(r => {
+      const copy = { ...r };
+      delete copy._rowIndex;
+      return copy;
+    });
+    if (window.XLSX) {
+      const ws = XLSX.utils.json_to_sheet(cleanRows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Dialyseoverzicht');
+      XLSX.writeFile(wb, 'Dialyseoverzicht.xlsx');
+      showToast('Excel-bestand (.xlsx) gedownload');
+    } else {
+      const keys = Object.keys(cleanRows[0]);
+      const csv = [
+        keys.join(';'),
+        ...cleanRows.map(r => keys.map(k => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(';'))
+      ].join('\n');
+      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Dialyseoverzicht.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV-bestand gedownload (voor Excel)');
+    }
   }
 
   async function saveCurrentSession() {
@@ -648,6 +784,7 @@
       const res = await fetch(state.scriptUrl);
       const json = await res.json();
       state.rows = json.rows || [];
+      state.headers = json.headers || [];
       if (json.settings) state.settings = { ...state.settings, ...json.settings };
 
       document.getElementById('setDroogGewicht').value = state.settings.droogGewicht;
@@ -683,12 +820,16 @@
         <div>
           <strong>${escapeHtml(r['Afspraak datum/tijd'] || r['Start datum/tijd'] || 'Geen datum')}</strong>
           <div style="font-size:0.82rem; color:var(--muted);">
+            Start: ${escapeHtml(r['Start datum/tijd'] || '-')} | Stop: ${escapeHtml(r['Stop datum/tijd'] || '-')} | Duur: ${escapeHtml(r['Duur'] || '-')}
+          </div>
+          <div style="font-size:0.82rem; color:var(--muted);">
             Pre: ${escapeHtml(r['Pre gewicht'] || '-')} kg | Post: ${escapeHtml(r['Post gewicht'] || '-')} kg | UF: ${escapeHtml(r['Uf werkelijk'] || r['Uf advies'] || '-')} L
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div class="item-actions">
           <span class="badge status-${String(r['Status'] || 'Open').split(' ')[0]}">${escapeHtml(r['Status'] || 'Open')}</span>
-          <button class="btn-outline" onclick='loadRowIntoForm(state.rows[${idx}])'>Open</button>
+          <button type="button" class="btn-outline" onclick='loadRowIntoForm(state.rows[${idx}])'>Bewerken</button>
+          <button type="button" class="btn-danger" onclick='deleteRow(${r._rowIndex})'>Verwijderen</button>
         </div>
       </div>
     `).join('');
