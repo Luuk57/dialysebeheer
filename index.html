@@ -35,16 +35,15 @@
     .btn-danger { background: #fee2e2; color: var(--danger); border: 1px solid #fca5a5; }
     .btn-white { background: rgba(255,255,255,0.2); color: white; }
     .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
-    .btn-icon { padding: 9px 11px; flex-shrink: 0; }
+    .btn-mini { padding: 8px 10px; font-size: 0.8rem; flex-shrink: 0; }
     .container { max-width: 920px; margin: 0 auto; padding: 14px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
     .tab { flex: 1; padding: 10px; background: white; border-radius: 8px; text-align: center; font-weight: 600; color: var(--muted); border: 1px solid var(--border); cursor: pointer; }
     .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
-    .dt-row { display: flex; gap: 6px; align-items: center; position: relative; }
-    .dt-picker-hidden { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
+    .dt-row { display: flex; gap: 6px; align-items: center; }
     label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
     input, select, textarea {
       padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; width: 100%;
@@ -145,24 +144,21 @@
           <label>Afspraak datum/tijd (DD/MM/JJ hh:mm)</label>
           <div class="dt-row">
             <input type="text" id="AfspraakDatum" inputmode="numeric" maxlength="14" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('AfspraakDatum')" onblur="finalizeDateInput('AfspraakDatum')">
-            <input type="datetime-local" id="AfspraakPicker" class="dt-picker-hidden" onchange="applyPickerValue('AfspraakDatum', this.value)">
-            <button type="button" class="btn-outline btn-icon" onclick="openNativePicker('AfspraakPicker', 'AfspraakDatum')" title="Kies datum/tijd">📅</button>
+            <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('AfspraakDatum')">Nu</button>
           </div>
         </div>
         <div class="field">
           <label>Start datum/tijd (DD/MM/JJ hh:mm)</label>
           <div class="dt-row">
             <input type="text" id="StartDatum" inputmode="numeric" maxlength="14" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('StartDatum')" onblur="finalizeDateInput('StartDatum')">
-            <input type="datetime-local" id="StartPicker" class="dt-picker-hidden" onchange="applyPickerValue('StartDatum', this.value)">
-            <button type="button" class="btn-outline btn-icon" onclick="openNativePicker('StartPicker', 'StartDatum')" title="Kies datum/tijd">📅</button>
+            <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('StartDatum')">Nu</button>
           </div>
         </div>
         <div class="field">
           <label>Stop datum/tijd (DD/MM/JJ hh:mm)</label>
           <div class="dt-row">
             <input type="text" id="StopDatum" inputmode="numeric" maxlength="14" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('StopDatum')" onblur="finalizeDateInput('StopDatum')">
-            <input type="datetime-local" id="StopPicker" class="dt-picker-hidden" onchange="applyPickerValue('StopDatum', this.value)">
-            <button type="button" class="btn-outline btn-icon" onclick="openNativePicker('StopPicker', 'StopDatum')" title="Kies datum/tijd">📅</button>
+            <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('StopDatum')">Nu</button>
           </div>
         </div>
         <div class="field">
@@ -364,7 +360,6 @@
     }
   };
 
-  // --- Datum/Tijd helpers exact in DD/MM/JJ hh:mm ---
   function formatDateDDMMYYHHMM(d) {
     if (!d || isNaN(d.getTime())) return '';
     const pad = n => String(n).padStart(2, '0');
@@ -388,7 +383,7 @@
       const d = new Date(year, mm - 1, dd, hh, min, 0);
       return isNaN(d.getTime()) ? null : d;
     }
-    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
     if (iso) {
       const d = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), Number(iso[4]), Number(iso[5]), 0);
       return isNaN(d.getTime()) ? null : d;
@@ -408,7 +403,6 @@
     return formatDateDDMMYYHHMM(d);
   }
 
-  // Automatische opmaak tijdens typen van cijfers naar DD/MM/JJ hh:mm
   function formatTypingDDMMYYHHMM(raw) {
     const digits = String(raw).replace(/\D/g, '').slice(0, 10);
     let out = '';
@@ -427,6 +421,8 @@
       if (fieldId === 'AfspraakDatum') onAfspraakDatumChange();
       if (fieldId === 'StartDatum') onStartDatumChange();
       if (fieldId === 'StopDatum') onStopDatumChange();
+    } else {
+      recalculate();
     }
   }
 
@@ -441,25 +437,12 @@
     if (fieldId === 'StopDatum') onStopDatumChange();
   }
 
-  function openNativePicker(pickerId, textId) {
-    const picker = document.getElementById(pickerId);
-    const d = parseDDMMYYHHMM(document.getElementById(textId).value) || new Date();
-    const pad = n => String(n).padStart(2, '0');
-    picker.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    if (picker.showPicker) {
-      picker.showPicker();
-    } else {
-      picker.click();
-    }
-  }
-
-  function applyPickerValue(textId, isoVal) {
-    const d = parseDDMMYYHHMM(isoVal);
-    if (!d) return;
-    document.getElementById(textId).value = formatDateDDMMYYHHMM(d);
-    if (textId === 'AfspraakDatum') onAfspraakDatumChange();
-    if (textId === 'StartDatum') onStartDatumChange();
-    if (textId === 'StopDatum') onStopDatumChange();
+  function setFieldNow(fieldId) {
+    const nowStr = formatDateDDMMYYHHMM(new Date());
+    document.getElementById(fieldId).value = nowStr;
+    if (fieldId === 'AfspraakDatum') onAfspraakDatumChange();
+    if (fieldId === 'StartDatum') onStartDatumChange();
+    if (fieldId === 'StopDatum') onStopDatumChange();
   }
 
   function cacheSettingsLocally() {
@@ -518,11 +501,12 @@
   }
 
   function forceSyncTimesFromAfspraak() {
-    const afspraakVal = document.getElementById('AfspraakDatum').value;
+    const afspraakVal = normalizeToDDMMYYHHMM(document.getElementById('AfspraakDatum').value);
     if (!parseDDMMYYHHMM(afspraakVal)) {
       showToast('Vul eerst een geldige Afspraak datum/tijd in (DD/MM/JJ hh:mm)');
       return;
     }
+    document.getElementById('AfspraakDatum').value = afspraakVal;
     state.startManualOverride = false;
     state.stopManualOverride = false;
     document.getElementById('StartDatum').value = afspraakVal;
@@ -535,7 +519,7 @@
 
   function onAfspraakDatumChange() {
     const afspraakVal = document.getElementById('AfspraakDatum').value;
-    if (!parseDDMMYYHHMM(afspraakVal) || afspraakVal === state.lastKnownAfspraak) {
+    if (!parseDDMMYYHHMM(afspraakVal)) {
       recalculate();
       return;
     }
@@ -629,7 +613,6 @@
     badge.textContent = status;
     badge.className = 'badge status-' + status.split(' ')[0];
 
-    // Duur altijd exact in 00:00 (uu:mm)
     if (startDate && stopDate) {
       const diffMs = stopDate.getTime() - startDate.getTime();
       if (diffMs > 0) {
@@ -774,12 +757,22 @@
     state.ufManualOverride = row['Uf ingesteld'] !== '' && row['Uf ingesteld'] !== undefined;
     state.manualStatusOverride = false;
     const afsStr = normalizeToDDMMYYHHMM(row['Afspraak datum/tijd']);
-    const startStr = normalizeToDDMMYYHHMM(row['Start datum/tijd']);
-    const stopStr = normalizeToDDMMYYHHMM(row['Stop datum/tijd']);
+    let startStr = normalizeToDDMMYYHHMM(row['Start datum/tijd']);
+    let stopStr = normalizeToDDMMYYHHMM(row['Stop datum/tijd']);
+    const herhalingVal = row['Herhalen'] || state.settings.herhaling || 'Om de dag';
+
+    if (afsStr && !startStr) {
+      startStr = afsStr;
+    }
+    if (startStr && !stopStr) {
+      const hrs = (herhalingVal === 'Om de dag') ? 7 : 4;
+      stopStr = addHoursToDDMMYYHHMM(startStr, hrs);
+    }
+
     state.lastKnownAfspraak = afsStr;
     state.lastKnownStart = startStr;
     state.startManualOverride = Boolean(startStr && afsStr && startStr !== afsStr);
-    state.stopManualOverride = Boolean(stopStr);
+    state.stopManualOverride = false;
     state.selectedNurses = row['Verpleging'] ? String(row['Verpleging']).split(',').map(s => s.trim()).filter(Boolean) : [];
 
     document.getElementById('rowIndicator').textContent = `Bewerkt rij ${row._rowIndex}`;
@@ -794,7 +787,7 @@
     document.getElementById('Kant').value = row['Kant'] || state.settings.kant || '';
     document.getElementById('Bed').value = row['Bed'] || state.settings.bed || '';
     document.getElementById('Machine').value = row['Machine'] || state.settings.machine || '';
-    document.getElementById('Herhalen').value = row['Herhalen'] || state.settings.herhaling || 'Om de dag';
+    document.getElementById('Herhalen').value = herhalingVal;
     document.getElementById('Fragmin2500').value = row['Fragmin 2500'] !== '' ? row['Fragmin 2500'] : '';
     document.getElementById('Fragmin5000').value = row['Fragmin 5000'] !== '' ? row['Fragmin 5000'] : '';
     document.getElementById('ShuntflowResultaat').value = row['Shuntflow resultaat'] !== '' ? row['Shuntflow resultaat'] : '';
@@ -873,13 +866,21 @@
     }
     const afsVal = normalizeToDDMMYYHHMM(document.getElementById('AfspraakDatum').value);
     const startEl = document.getElementById('StartDatum');
-    if (parseDDMMYYHHMM(afsVal) && (!parseDDMMYYHHMM(startEl.value) || !state.startManualOverride)) {
-      startEl.value = afsVal;
-      applyStopFromStart(false);
+    const stopEl = document.getElementById('StopDatum');
+    const herhalen = document.getElementById('Herhalen').value;
+
+    if (parseDDMMYYHHMM(afsVal)) {
+      document.getElementById('AfspraakDatum').value = afsVal;
+      if (!parseDDMMYYHHMM(startEl.value) || !state.startManualOverride) {
+        startEl.value = afsVal;
+      }
+    }
+    if (parseDDMMYYHHMM(startEl.value) && (!parseDDMMYYHHMM(stopEl.value) || !state.stopManualOverride)) {
+      const hrs = (herhalen === 'Om de dag') ? 7 : 4;
+      stopEl.value = addHoursToDDMMYYHHMM(startEl.value, hrs);
     }
     recalculate(true);
 
-    const herhalen = document.getElementById('Herhalen').value;
     state.settings.kant = document.getElementById('Kant').value;
     state.settings.bed = document.getElementById('Bed').value;
     state.settings.machine = document.getElementById('Machine').value;
