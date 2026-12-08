@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#0284c7">
   <title>Dialyse Beheer Systeem</title>
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 96 C256 96 152 224 152 304 C152 361.4 198.6 408 256 408 C313.4 408 360 361.4 360 304 C360 224 256 96 256 96 Z' fill='%23ffffff'/%3E%3Cpath d='M174 308 L216 308 L236 264 L268 348 L292 288 L312 308 L338 308' fill='none' stroke='%230284c7' stroke-width='18' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 96 C256 96 152 224 152 304 C152 361.4 198.6 408 256 408 C313.4 408 360 361.4 360 304 C360 224 256 96 256 96 Z' fill='%23ffffff'/%3E%3Cpath d='M174 308 L216 308 L236 264 L268 348 L292 288 L312 308 L338 308' fill='none' stroke='%230284c7' stroke-width='18' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --primary: #0284c7;
@@ -42,7 +38,6 @@
     .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
     .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
 
-    /* Echte LED-balk bovenin actieve sessie */
     .led-panel {
       background: #0f172a;
       border: 1px solid #1e293b;
@@ -166,7 +161,7 @@
     }
     .hidden { display: none !important; }
     @media print {
-      header, .tabs, .led-panel, .overview-toolbar, .item-actions, #toast, #setupBanner { display: none !important; }
+      header, .tabs, .led-panel, .overview-toolbar, .item-actions, #toast { display: none !important; }
       body { background: white; padding-bottom: 0; }
       .card { box-shadow: none; border: 1px solid #e2e8f0; }
     }
@@ -176,7 +171,11 @@
 
 <header>
   <h1>
-    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 96 C256 96 152 224 152 304 C152 361.4 198.6 408 256 408 C313.4 408 360 361.4 360 304 C360 224 256 96 256 96 Z' fill='%23ffffff'/%3E%3Cpath d='M174 308 L216 308 L236 264 L268 348 L292 288 L312 308 L338 308' fill='none' stroke='%230284c7' stroke-width='18' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" alt="" width="26" height="26">
+    <svg width="24" height="24" viewBox="0 0 512 512" aria-hidden="true">
+      <rect width="512" height="512" rx="112" fill="rgba(255,255,255,0.2)"/>
+      <path d="M256 96 C256 96 152 224 152 304 C152 361.4 198.6 408 256 408 C313.4 408 360 361.4 360 304 C360 224 256 96 256 96 Z" fill="#ffffff"/>
+      <path d="M174 308 L216 308 L236 264 L268 348 L292 288 L312 308 L338 308" fill="none" stroke="#0284c7" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
     Dialyse Beheer
   </h1>
   <div class="header-actions">
@@ -186,10 +185,6 @@
 </header>
 
 <div class="container">
-  <div id="setupBanner" class="card hidden" style="border-left: 4px solid #ea580c;">
-    <strong>Koppel je Google Sheet:</strong> Plak je Google Apps Script Web-app URL in het tabblad <em>Instellingen</em>.
-  </div>
-
   <div class="tabs">
     <div class="tab active" id="tabForm" onclick="switchTab('form')">Actieve Sessie</div>
     <div class="tab" id="tabList" onclick="switchTab('list')">Overzicht (<span id="rowCount">0</span>)</div>
@@ -366,7 +361,7 @@
     <div class="overview-toolbar">
       <strong>Overzicht sessies</strong>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn-outline" onclick="exportToExcel()">📊 Excel</button>
+        <button type="button" class="btn-outline" onclick="exportToCsv()">📊 CSV (Excel)</button>
         <button type="button" class="btn-outline" onclick="exportToPdf()">📄 PDF</button>
       </div>
     </div>
@@ -374,10 +369,6 @@
   </div>
 
   <div id="viewSettings" class="card hidden">
-    <div class="field" style="margin-bottom:12px;">
-      <label>Google Apps Script Web-app URL</label>
-      <input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
-    </div>
     <div class="grid">
       <div class="field">
         <label>Standaard Droog gewicht (kg)</label>
@@ -419,10 +410,6 @@
 <div id="toast"></div>
 
 <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js');
-  }
-
   const LED_COUNT = 24;
 
   function initLedStrip() {
@@ -433,7 +420,6 @@
     ).join('');
   }
 
-  // Loopt van geel terug naar groen zodra Start datum/tijd is bereikt tot aan Stop datum/tijd
   function updateLedBar(startDate, stopDate, now) {
     initLedStrip();
     const statusEl = document.getElementById('ledStatusText');
@@ -498,7 +484,6 @@
   const savedLocalSettings = JSON.parse(localStorage.getItem('dialyse_settings_cache') || '{}');
 
   let state = {
-    scriptUrl: localStorage.getItem('dialyse_script_url') || '',
     rows: [],
     headers: [],
     currentRowIndex: null,
@@ -521,6 +506,18 @@
       standaardTijd: normalizeTimeHHMM(savedLocalSettings.standaardTijd || '08:00')
     }
   };
+
+  function callServer(fnName, ...args) {
+    return new Promise((resolve, reject) => {
+      if (window.google && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)[fnName](...args);
+      } else {
+        reject(new Error('Geen Apps Script verbinding'));
+      }
+    });
+  }
 
   function formatDateDDMMYYHHMM(d) {
     if (!d || isNaN(d.getTime())) return '';
@@ -967,23 +964,20 @@
   }
 
   async function deleteRow(rowIndex) {
-    if (!state.scriptUrl) {
-      showToast('Stel eerst je Google Script URL in bij Instellingen');
-      return;
-    }
     if (!confirm(`Weet je zeker dat je rij ${rowIndex} wilt verwijderen uit de Google Sheet?`)) {
       return;
     }
     showToast('Rij verwijderen...');
-    await fetch(state.scriptUrl, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'deleteRow', rowIndex })
-    });
-    if (state.currentRowIndex === rowIndex) {
-      newSession();
+    try {
+      const json = await callServer('deleteRowServer', rowIndex);
+      applyPayload(json);
+      if (state.currentRowIndex === rowIndex) {
+        newSession();
+      }
+      showToast('Rij verwijderd');
+    } catch (err) {
+      showToast('Fout bij verwijderen');
     }
-    showToast('Rij verwijderd');
-    await syncFromSheet();
   }
 
   function exportToPdf() {
@@ -991,7 +985,7 @@
     setTimeout(() => window.print(), 100);
   }
 
-  function exportToExcel() {
+  function exportToCsv() {
     if (!state.rows.length) {
       showToast('Geen gegevens om te exporteren');
       return;
@@ -1001,35 +995,22 @@
       delete copy._rowIndex;
       return copy;
     });
-    if (window.XLSX) {
-      const ws = XLSX.utils.json_to_sheet(cleanRows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Dialyseoverzicht');
-      XLSX.writeFile(wb, 'Dialyseoverzicht.xlsx');
-      showToast('Excel-bestand (.xlsx) gedownload');
-    } else {
-      const keys = Object.keys(cleanRows[0]);
-      const csv = [
-        keys.join(';'),
-        ...cleanRows.map(r => keys.map(k => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(';'))
-      ].join('\n');
-      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'Dialyseoverzicht.csv';
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('CSV-bestand gedownload (voor Excel)');
-    }
+    const keys = Object.keys(cleanRows[0]);
+    const csv = [
+      keys.join(';'),
+      ...cleanRows.map(r => keys.map(k => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(';'))
+    ].join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Dialyseoverzicht.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('CSV-bestand gedownload');
   }
 
   async function saveCurrentSession() {
-    if (!state.scriptUrl) {
-      showToast('Stel eerst je Google Script URL in bij Instellingen');
-      switchTab('settings');
-      return;
-    }
     const afsVal = normalizeToDDMMYYHHMM(document.getElementById('AfspraakDatum').value);
     const startEl = document.getElementById('StartDatum');
     const stopEl = document.getElementById('StopDatum');
@@ -1082,27 +1063,27 @@
     };
 
     showToast('Opslaan in Google Sheet...');
-    await fetch(state.scriptUrl, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'saveRow', rowIndex: state.currentRowIndex, data: rowData })
-    });
-    await persistSettingsToSheet();
-    showToast('Opgeslagen en verwerkt in Google Sheet!');
-    await syncFromSheet();
+    try {
+      await callServer('saveSettingsServer', state.settings);
+      const json = await callServer('saveRowServer', state.currentRowIndex, rowData);
+      applyPayload(json, true);
+      showToast('Opgeslagen en verwerkt in Google Sheet!');
+    } catch (err) {
+      showToast('Fout bij opslaan in Google Sheet');
+    }
   }
 
   async function persistSettingsToSheet() {
     cacheSettingsLocally();
-    if (!state.scriptUrl) return;
-    await fetch(state.scriptUrl, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'saveSettings', settings: state.settings })
-    });
+    try {
+      const json = await callServer('saveSettingsServer', state.settings);
+      applyPayload(json, false);
+    } catch (err) {
+      // Lokaal staat het alvast opgeslagen
+    }
   }
 
   async function saveSettings() {
-    state.scriptUrl = document.getElementById('scriptUrl').value.trim();
-    localStorage.setItem('dialyse_script_url', state.scriptUrl);
     state.settings.droogGewicht = parseFloat(document.getElementById('setDroogGewicht').value) || 118.0;
     state.settings.standaardTijd = normalizeTimeHHMM(document.getElementById('setStandaardTijd').value);
     state.settings.herhaling = document.getElementById('setHerhaling').value;
@@ -1111,48 +1092,47 @@
     state.settings.machine = document.getElementById('setMachine').value;
 
     applySettingsToInputs();
-    document.getElementById('setupBanner').classList.toggle('hidden', Boolean(state.scriptUrl));
     await persistSettingsToSheet();
     showToast(`Instellingen opgeslagen (tijd: ${state.settings.standaardTijd})`);
-    await syncFromSheet();
   }
 
-  async function syncFromSheet() {
-    document.getElementById('scriptUrl').value = state.scriptUrl;
-    applySettingsToInputs();
-    if (!state.scriptUrl) {
-      document.getElementById('setupBanner').classList.remove('hidden');
-      return;
-    }
-    document.getElementById('setupBanner').classList.add('hidden');
-    showToast('Synchroniseren...');
-    try {
-      const res = await fetch(state.scriptUrl);
-      const json = await res.json();
-      state.rows = json.rows || [];
-      state.headers = json.headers || [];
-      if (json.settings) {
-        const merged = { ...state.settings, ...json.settings };
-        merged.standaardTijd = normalizeTimeHHMM(json.settings.standaardTijd || state.settings.standaardTijd);
-        if (!Array.isArray(json.settings.verplegingLijst) || json.settings.verplegingLijst.length === 0) {
-          merged.verplegingLijst = state.settings.verplegingLijst || [];
-        }
-        state.settings = merged;
+  function applyPayload(json, loadTopRow = true) {
+    if (!json) return;
+    state.rows = json.rows || [];
+    state.headers = json.headers || [];
+    if (json.settings) {
+      const merged = { ...state.settings, ...json.settings };
+      merged.standaardTijd = normalizeTimeHHMM(json.settings.standaardTijd || state.settings.standaardTijd);
+      if (!Array.isArray(json.settings.verplegingLijst) || json.settings.verplegingLijst.length === 0) {
+        merged.verplegingLijst = state.settings.verplegingLijst || [];
       }
+      state.settings = merged;
+    }
 
-      applySettingsToInputs();
-      document.getElementById('rowCount').textContent = state.rows.length;
-      renderSessionList();
-      renderNurseUI();
+    applySettingsToInputs();
+    document.getElementById('rowCount').textContent = state.rows.length;
+    renderSessionList();
+    renderNurseUI();
 
+    if (loadTopRow) {
       if (state.rows.length > 0) {
         loadRowIntoForm(state.rows[0]);
       } else {
         newSession();
       }
+    }
+  }
+
+  async function syncFromSheet() {
+    applySettingsToInputs();
+    showToast('Synchroniseren...');
+    try {
+      const json = await callServer('getInitialAppData');
+      applyPayload(json, true);
       showToast('Gesynchroniseerd met Google Sheet');
     } catch (err) {
-      showToast('Fout bij ophalen gegevens. Controleer de Script URL.');
+      recalculate(true);
+      showToast('Lokaal actief (open vanuit Google Sheet / Apps Script)');
     }
   }
 
@@ -1184,6 +1164,7 @@
 
   initLedStrip();
   applySettingsToInputs();
+  recalculate(true);
   setInterval(() => recalculate(true), 1000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
