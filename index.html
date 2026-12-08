@@ -122,7 +122,7 @@
       margin-right: 4px;
     }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .dt-row { display: flex; gap: 6px; align-items: center; }
     label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
@@ -235,23 +235,23 @@
           </select>
         </div>
         <div class="field">
-          <label>Afspraak datum/tijd (DD/MM/JJ hh:mm)</label>
+          <label>Afspraak datum/tijd</label>
           <div class="dt-row">
-            <input type="text" id="AfspraakDatum" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('AfspraakDatum')" onchange="finalizeDateInput('AfspraakDatum')" onblur="finalizeDateInput('AfspraakDatum')">
+            <input type="datetime-local" id="AfspraakDatum" onchange="onAfspraakDatumChange()" oninput="onAfspraakDatumChange()">
             <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('AfspraakDatum')">Nu</button>
           </div>
         </div>
         <div class="field">
-          <label>Start datum/tijd (DD/MM/JJ hh:mm)</label>
+          <label>Start datum/tijd</label>
           <div class="dt-row">
-            <input type="text" id="StartDatum" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('StartDatum')" onchange="finalizeDateInput('StartDatum')" onblur="finalizeDateInput('StartDatum')">
+            <input type="datetime-local" id="StartDatum" onchange="onStartDatumChange()" oninput="onStartDatumChange()">
             <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('StartDatum')">Nu</button>
           </div>
         </div>
         <div class="field">
-          <label>Stop datum/tijd (DD/MM/JJ hh:mm)</label>
+          <label>Stop datum/tijd</label>
           <div class="dt-row">
-            <input type="text" id="StopDatum" placeholder="DD/MM/JJ hh:mm" oninput="handleDateInput('StopDatum')" onchange="finalizeDateInput('StopDatum')" onblur="finalizeDateInput('StopDatum')">
+            <input type="datetime-local" id="StopDatum" onchange="onStopDatumChange()" oninput="onStopDatumChange()">
             <button type="button" class="btn-outline btn-mini" onclick="setFieldNow('StopDatum')">Nu</button>
           </div>
         </div>
@@ -553,68 +553,63 @@
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${yy} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  function parseDDMMYYHHMM(str) {
-    if (!str) return null;
-    if (str instanceof Date) return isNaN(str.getTime()) ? null : str;
-    const s = String(str).trim();
-    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2}|\d{4})\s+(\d{1,2}):(\d{2})$/);
-    if (m) {
-      let year = Number(m[3]);
-      if (m[3].length === 2) year += 2000;
-      const dd = Number(m[1]);
-      const mm = Number(m[2]);
-      const hh = Number(m[4]);
-      const min = Number(m[5]);
-      if (mm < 1 || mm > 12 || dd < 1 || dd > 31 || hh > 23 || min > 59) return null;
-      const d = new Date(year, mm - 1, dd, hh, min, 0);
+  function dateToLocalInputValue(d) {
+    if (!d || isNaN(d.getTime())) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function parseAnyDate(val) {
+    if (!val) return null;
+    if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+    const s = String(val).trim();
+    const localMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
+    if (localMatch) {
+      const d = new Date(
+        Number(localMatch[1]),
+        Number(localMatch[2]) - 1,
+        Number(localMatch[3]),
+        Number(localMatch[4]),
+        Number(localMatch[5]),
+        0
+      );
       return isNaN(d.getTime()) ? null : d;
     }
-    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})/);
-    if (iso) {
-      const d = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), Number(iso[4]), Number(iso[5]), 0);
+    const nlMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2}|\d{4})\s+(\d{1,2}):(\d{2})$/);
+    if (nlMatch) {
+      let year = Number(nlMatch[3]);
+      if (nlMatch[3].length === 2) year += 2000;
+      const dd = Number(nlMatch[1]);
+      const mm = Number(nlMatch[2]);
+      const hh = Number(nlMatch[4]);
+      const min = Number(nlMatch[5]);
+      if (mm < 1 || mm > 12 || dd < 1 || dd > 31 || hh > 23 || min > 59) return null;
+      const d = new Date(year, mm - 1, dd, hh, min, 0);
       return isNaN(d.getTime()) ? null : d;
     }
     return null;
   }
 
+  function getFieldDate(fieldId) {
+    return parseAnyDate(document.getElementById(fieldId).value);
+  }
+
+  function setFieldDate(fieldId, d) {
+    document.getElementById(fieldId).value = d ? dateToLocalInputValue(d) : '';
+  }
+
   function normalizeToDDMMYYHHMM(val) {
-    const d = parseDDMMYYHHMM(val);
+    const d = parseAnyDate(val);
     return d ? formatDateDDMMYYHHMM(d) : String(val || '').trim();
   }
 
-  function addHoursToDDMMYYHHMM(dtStr, hours) {
-    const d = parseDDMMYYHHMM(dtStr);
-    if (!d) return '';
-    d.setTime(d.getTime() + hours * 3600000);
-    return formatDateDDMMYYHHMM(d);
-  }
-
-  // Laat vrij typen toe zonder cursor-sprong of blokkade op Android-toetsenborden
-  function handleDateInput(fieldId) {
-    const el = document.getElementById(fieldId);
-    if (parseDDMMYYHHMM(el.value)) {
-      if (fieldId === 'AfspraakDatum') onAfspraakDatumChange();
-      if (fieldId === 'StartDatum') onStartDatumChange();
-      if (fieldId === 'StopDatum') onStopDatumChange();
-    } else {
-      recalculate();
-    }
-  }
-
-  function finalizeDateInput(fieldId) {
-    const el = document.getElementById(fieldId);
-    const d = parseDDMMYYHHMM(el.value);
-    if (d) {
-      el.value = formatDateDDMMYYHHMM(d);
-    }
-    if (fieldId === 'AfspraakDatum') onAfspraakDatumChange();
-    if (fieldId === 'StartDatum') onStartDatumChange();
-    if (fieldId === 'StopDatum') onStopDatumChange();
+  function addHoursToDate(d, hours) {
+    if (!d || isNaN(d.getTime())) return null;
+    return new Date(d.getTime() + hours * 3600000);
   }
 
   function setFieldNow(fieldId) {
-    const nowStr = formatDateDDMMYYHHMM(new Date());
-    document.getElementById(fieldId).value = nowStr;
+    setFieldDate(fieldId, new Date());
     if (fieldId === 'AfspraakDatum') onAfspraakDatumChange();
     if (fieldId === 'StartDatum') onStartDatumChange();
     if (fieldId === 'StopDatum') onStopDatumChange();
@@ -666,57 +661,55 @@
   }
 
   function applyStopFromStart(force = false) {
-    const startVal = document.getElementById('StartDatum').value;
-    if (!parseDDMMYYHHMM(startVal)) return;
+    const startDate = getFieldDate('StartDatum');
+    if (!startDate) return;
     if (!force && state.stopManualOverride) return;
     const herhaling = document.getElementById('Herhalen').value;
     const hoursToAdd = (herhaling === 'Om de dag') ? 7 : 4;
-    const nextStop = addHoursToDDMMYYHHMM(startVal, hoursToAdd);
-    if (nextStop) {
-      document.getElementById('StopDatum').value = nextStop;
-      state.stopManualOverride = false;
-    }
+    setFieldDate('StopDatum', addHoursToDate(startDate, hoursToAdd));
+    state.stopManualOverride = false;
   }
 
   function forceSyncTimesFromAfspraak() {
-    const afspraakVal = normalizeToDDMMYYHHMM(document.getElementById('AfspraakDatum').value);
-    if (!parseDDMMYYHHMM(afspraakVal)) {
-      showToast('Vul eerst een geldige Afspraak datum/tijd in (DD/MM/JJ hh:mm)');
+    const afspraakDate = getFieldDate('AfspraakDatum');
+    if (!afspraakDate) {
+      showToast('Kies eerst een Afspraak datum/tijd');
       return;
     }
-    document.getElementById('AfspraakDatum').value = afspraakVal;
     state.startManualOverride = false;
     state.stopManualOverride = false;
-    document.getElementById('StartDatum').value = afspraakVal;
-    state.lastKnownAfspraak = afspraakVal;
-    state.lastKnownStart = afspraakVal;
+    setFieldDate('StartDatum', afspraakDate);
+    state.lastKnownAfspraak = dateToLocalInputValue(afspraakDate);
+    state.lastKnownStart = dateToLocalInputValue(afspraakDate);
     applyStopFromStart(true);
     recalculate();
     showToast('Start en Stop automatisch ingevuld');
   }
 
   function onAfspraakDatumChange() {
-    const afspraakVal = document.getElementById('AfspraakDatum').value;
-    if (!parseDDMMYYHHMM(afspraakVal)) {
+    const afspraakDate = getFieldDate('AfspraakDatum');
+    if (!afspraakDate) {
       recalculate();
       return;
     }
-    state.lastKnownAfspraak = afspraakVal;
-    const startEl = document.getElementById('StartDatum');
-    if (!state.startManualOverride || !parseDDMMYYHHMM(startEl.value)) {
-      startEl.value = afspraakVal;
-      state.lastKnownStart = afspraakVal;
+    const afsVal = dateToLocalInputValue(afspraakDate);
+    state.lastKnownAfspraak = afsVal;
+    const startDate = getFieldDate('StartDatum');
+    if (!state.startManualOverride || !startDate) {
+      setFieldDate('StartDatum', afspraakDate);
+      state.lastKnownStart = afsVal;
       applyStopFromStart(false);
     }
     recalculate();
   }
 
   function onStartDatumChange() {
-    const startVal = document.getElementById('StartDatum').value;
-    if (!parseDDMMYYHHMM(startVal)) {
+    const startDate = getFieldDate('StartDatum');
+    if (!startDate) {
       recalculate();
       return;
     }
+    const startVal = dateToLocalInputValue(startDate);
     if (startVal !== state.lastKnownStart) {
       state.lastKnownStart = startVal;
       if (startVal !== document.getElementById('AfspraakDatum').value) {
@@ -728,7 +721,7 @@
   }
 
   function onStopDatumChange() {
-    if (parseDDMMYYHHMM(document.getElementById('StopDatum').value)) {
+    if (getFieldDate('StopDatum')) {
       state.stopManualOverride = true;
     }
     recalculate();
@@ -769,9 +762,9 @@
 
   function recalculate(allowAutoStatus = true) {
     const now = new Date();
-    const afspraakDate = parseDDMMYYHHMM(document.getElementById('AfspraakDatum').value);
-    const startDate = parseDDMMYYHHMM(document.getElementById('StartDatum').value);
-    const stopDate = parseDDMMYYHHMM(document.getElementById('StopDatum').value);
+    const afspraakDate = getFieldDate('AfspraakDatum');
+    const startDate = getFieldDate('StartDatum');
+    const stopDate = getFieldDate('StopDatum');
     let status = document.getElementById('Status').value;
 
     updateLedBar(startDate, stopDate, now);
@@ -936,30 +929,32 @@
     state.currentRowIndex = row._rowIndex;
     state.ufManualOverride = row['Uf ingesteld'] !== '' && row['Uf ingesteld'] !== undefined;
     state.manualStatusOverride = false;
-    const afsStr = normalizeToDDMMYYHHMM(row['Afspraak datum/tijd']);
-    let startStr = normalizeToDDMMYYHHMM(row['Start datum/tijd']);
-    let stopStr = normalizeToDDMMYYHHMM(row['Stop datum/tijd']);
+    const afsDate = parseAnyDate(row['Afspraak datum/tijd']);
+    let startDate = parseAnyDate(row['Start datum/tijd']);
+    let stopDate = parseAnyDate(row['Stop datum/tijd']);
     const herhalingVal = row['Herhalen'] || state.settings.herhaling || 'Om de dag';
 
-    if (afsStr && !startStr) {
-      startStr = afsStr;
+    if (afsDate && !startDate) {
+      startDate = new Date(afsDate.getTime());
     }
-    if (startStr && !stopStr) {
+    if (startDate && !stopDate) {
       const hrs = (herhalingVal === 'Om de dag') ? 7 : 4;
-      stopStr = addHoursToDDMMYYHHMM(startStr, hrs);
+      stopDate = addHoursToDate(startDate, hrs);
     }
 
-    state.lastKnownAfspraak = afsStr;
-    state.lastKnownStart = startStr;
-    state.startManualOverride = Boolean(startStr && afsStr && startStr !== afsStr);
+    const afsVal = dateToLocalInputValue(afsDate);
+    const startVal = dateToLocalInputValue(startDate);
+    state.lastKnownAfspraak = afsVal;
+    state.lastKnownStart = startVal;
+    state.startManualOverride = Boolean(startVal && afsVal && startVal !== afsVal);
     state.stopManualOverride = false;
     state.selectedNurses = row['Verpleging'] ? String(row['Verpleging']).split(',').map(s => s.trim()).filter(Boolean) : [];
 
     document.getElementById('rowIndicator').textContent = `Bewerkt rij ${row._rowIndex}`;
     document.getElementById('Status').value = row['Status'] || 'Open';
-    document.getElementById('AfspraakDatum').value = afsStr;
-    document.getElementById('StartDatum').value = startStr;
-    document.getElementById('StopDatum').value = stopStr;
+    setFieldDate('AfspraakDatum', afsDate);
+    setFieldDate('StartDatum', startDate);
+    setFieldDate('StopDatum', stopDate);
     document.getElementById('PreGewicht').value = row['Pre gewicht'] !== '' ? row['Pre gewicht'] : '';
     document.getElementById('PostGewicht').value = row['Post gewicht'] !== '' ? row['Post gewicht'] : '';
     document.getElementById('DroogGewicht').value = row['Droog gewicht'] !== '' && row['Droog gewicht'] !== undefined ? row['Droog gewicht'] : (state.settings.droogGewicht || 118.0);
@@ -1033,20 +1028,19 @@
   }
 
   async function saveCurrentSession() {
-    const afsVal = normalizeToDDMMYYHHMM(document.getElementById('AfspraakDatum').value);
-    const startEl = document.getElementById('StartDatum');
-    const stopEl = document.getElementById('StopDatum');
+    const afsDate = getFieldDate('AfspraakDatum');
+    let startDate = getFieldDate('StartDatum');
+    let stopDate = getFieldDate('StopDatum');
     const herhalen = document.getElementById('Herhalen').value;
 
-    if (parseDDMMYYHHMM(afsVal)) {
-      document.getElementById('AfspraakDatum').value = afsVal;
-      if (!parseDDMMYYHHMM(startEl.value) || !state.startManualOverride) {
-        startEl.value = afsVal;
-      }
+    if (afsDate && (!startDate || !state.startManualOverride)) {
+      startDate = new Date(afsDate.getTime());
+      setFieldDate('StartDatum', startDate);
     }
-    if (parseDDMMYYHHMM(startEl.value) && (!parseDDMMYYHHMM(stopEl.value) || !state.stopManualOverride)) {
-      const hrs = (herhaling === 'Om de dag') ? 7 : 4;
-      stopEl.value = addHoursToDDMMYYHHMM(startEl.value, hrs);
+    if (startDate && (!stopDate || !state.stopManualOverride)) {
+      const hrs = (herhalen === 'Om de dag') ? 7 : 4;
+      stopDate = addHoursToDate(startDate, hrs);
+      setFieldDate('StopDatum', stopDate);
     }
     recalculate(true);
 
@@ -1059,9 +1053,9 @@
 
     const rowData = {
       'Status': document.getElementById('Status').value,
-      'Afspraak datum/tijd': normalizeToDDMMYYHHMM(document.getElementById('AfspraakDatum').value),
-      'Start datum/tijd': normalizeToDDMMYYHHMM(document.getElementById('StartDatum').value),
-      'Stop datum/tijd': normalizeToDDMMYYHHMM(document.getElementById('StopDatum').value),
+      'Afspraak datum/tijd': formatDateDDMMYYHHMM(afsDate),
+      'Start datum/tijd': formatDateDDMMYYHHMM(startDate),
+      'Stop datum/tijd': formatDateDDMMYYHHMM(stopDate),
       'Duur': document.getElementById('Duur').value || '00:00',
       'Verpleging': state.selectedNurses.join(', '),
       'Kant': state.settings.kant,
