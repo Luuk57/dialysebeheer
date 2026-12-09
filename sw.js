@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dialyse-beheer-v5';
+const CACHE_NAME = 'dialyse-beheer-v7';
 const ASSETS = [
   './',
   './index.html',
