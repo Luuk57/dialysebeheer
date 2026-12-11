@@ -589,7 +589,7 @@
     const url = (document.getElementById('scriptUrl').value || state.scriptUrl || '').trim();
     if (!url) throw new Error('Geen Script URL');
     const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(`${url}${sep}api=1`);
+    const res = await fetch(`${url}${sep}api=1&t=${Date.now()}`);
     return await res.json();
   }
 
@@ -980,7 +980,10 @@
   }
 
   function loadRowIntoForm(row) {
-    state.currentRowIndex = row._rowIndex;
+    if (!row) return;
+    const validIdx = Number(row._rowIndex);
+    state.currentRowIndex = Number.isInteger(validIdx) && validIdx >= 2 ? validIdx : null;
+
     state.ufManualOverride = row['Uf ingesteld'] !== '' && row['Uf ingesteld'] !== undefined;
     state.manualStatusOverride = false;
     const afsDate = parseAnyDate(row['Afspraak datum/tijd']);
@@ -1004,7 +1007,9 @@
     state.stopManualOverride = false;
     state.selectedNurses = row['Verpleging'] ? String(row['Verpleging']).split(',').map(s => s.trim()).filter(Boolean) : [];
 
-    document.getElementById('rowIndicator').textContent = `Bewerkt rij ${row._rowIndex}`;
+    document.getElementById('rowIndicator').textContent = state.currentRowIndex
+      ? `Bewerkt rij ${state.currentRowIndex}`
+      : 'Nieuwe rij (Rij 2)';
     document.getElementById('Status').value = row['Status'] || 'Open';
     setFieldDate('AfspraakDatum', afsDate);
     setFieldDate('StartDatum', startDate);
@@ -1027,6 +1032,15 @@
     renderNurseUI();
     recalculate(true);
     switchTab('form');
+  }
+
+  function editRowByIndex(idx) {
+    const row = state.rows[idx];
+    if (!row) {
+      showToast('Sessie niet gevonden');
+      return;
+    }
+    loadRowIntoForm(row);
   }
 
   function buildSessionObjectFromForm() {
@@ -1348,24 +1362,32 @@
   }
 
   async function deleteRow(rowIndex) {
-    if (!confirm(`Weet je zeker dat je rij ${rowIndex} wilt verwijderen uit de Google Sheet?`)) {
+    const targetIdx = Number(rowIndex);
+    if (!Number.isInteger(targetIdx) || targetIdx < 2) {
+      showToast('Ongeldig rijnummer om te verwijderen');
+      return;
+    }
+    if (!confirm(`Weet je zeker dat je rij ${targetIdx} wilt verwijderen uit de Google Sheet?`)) {
       return;
     }
     showToast('Rij verwijderen...');
     try {
+      let json = null;
       if (hasGoogleScriptBridge()) {
-        const json = await callServer('deleteRowServer', rowIndex);
-        applyPayload(json);
+        json = await callServer('deleteRowServer', targetIdx);
       } else {
-        await postToScriptUrl({ action: 'deleteRow', rowIndex });
-        await syncFromSheet();
+        json = await postToScriptUrl({ action: 'deleteRow', rowIndex: targetIdx });
       }
-      if (state.currentRowIndex === rowIndex) {
+      applyPayload(json, false);
+      if (state.currentRowIndex === targetIdx) {
         newSession();
+      } else if (state.currentRowIndex && state.currentRowIndex > targetIdx) {
+        state.currentRowIndex -= 1;
+        document.getElementById('rowIndicator').textContent = `Bewerkt rij ${state.currentRowIndex}`;
       }
-      showToast('Rij verwijderd');
+      showToast('Rij definitief verwijderd uit Google Sheet');
     } catch (err) {
-      showToast('Fout bij verwijderen');
+      showToast('Fout bij verwijderen uit Google Sheet');
     }
   }
 
@@ -1418,6 +1440,8 @@
     state.settings.herhaling = herhalen;
     cacheSettingsLocally();
 
+    const editingRowIndex = state.currentRowIndex;
+
     const rowData = {
       'Status': document.getElementById('Status').value,
       'Afspraak datum/tijd': formatDateDDMMYYHHMM(afsDate),
@@ -1447,16 +1471,28 @@
 
     showToast('Opslaan in Google Sheet...');
     try {
+      let json = null;
       if (hasGoogleScriptBridge()) {
         await callServer('saveSettingsServer', state.settings);
-        const json = await callServer('saveRowServer', state.currentRowIndex, rowData);
-        applyPayload(json, true);
+        json = await callServer('saveRowServer', editingRowIndex, rowData);
       } else {
         await postToScriptUrl({ action: 'saveSettings', settings: state.settings });
-        await postToScriptUrl({ action: 'saveRow', rowIndex: state.currentRowIndex, data: rowData });
-        await syncFromSheet();
+        json = await postToScriptUrl({ action: 'saveRow', rowIndex: editingRowIndex, data: rowData });
       }
-      showToast('Opgeslagen en verwerkt in Google Sheet!');
+      applyPayload(json, false);
+
+      if (editingRowIndex) {
+        const updatedRow = (json && json.rows || []).find(r => Number(r._rowIndex) === Number(editingRowIndex));
+        if (updatedRow) {
+          loadRowIntoForm(updatedRow);
+        }
+        showToast(`Rij ${editingRowIndex} bijgewerkt in Google Sheet!`);
+      } else {
+        if (json && json.rows && json.rows.length > 0) {
+          loadRowIntoForm(json.rows[0]);
+        }
+        showToast('Nieuwe sessie opgeslagen in Google Sheet!');
+      }
     } catch (err) {
       showToast('Fout bij opslaan in Google Sheet');
     }
@@ -1564,7 +1600,7 @@
         <div class="item-actions">
           <span class="badge status-${String(r['Status'] || 'Open').split(' ')[0]}">${escapeHtml(r['Status'] || 'Open')}</span>
           <button type="button" class="btn-outline" onclick="exportSessionByIndexPdf(${idx})">📄 PDF</button>
-          <button type="button" class="btn-outline" onclick="loadRowIntoForm(state.rows[${idx}])">Bewerken</button>
+          <button type="button" class="btn-outline" onclick="editRowByIndex(${idx})">Bewerken</button>
           <button type="button" class="btn-danger" onclick="deleteRow(${r._rowIndex})">Verwijderen</button>
         </div>
       </div>
